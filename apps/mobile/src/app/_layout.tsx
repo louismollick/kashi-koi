@@ -29,6 +29,7 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useFonts } from 'expo-font';
 import { colors, fontFiles } from '@/constants/theme';
+import { fetchUpdate } from '@/updates';
 
 // Install the platform pieces core calls through: library database, secret storage, translator, downloads.
 setLibraryDb(sqliteLibraryDb);
@@ -71,7 +72,10 @@ export default function RootLayout() {
       },
     };
     // Settings first: it seeds itself from the learning blob before that store rewrites it.
-    void hydrateSettings(storage)
+    const settings = hydrateSettings(storage);
+    // The update check needs Offline mode, a setting, but nothing after it.
+    void settings.then(fetchUpdate).catch(() => {});
+    void settings
       .then(() => hydrateAppState(storage))
       .then(loadLibrary)
       .then(loadSession)

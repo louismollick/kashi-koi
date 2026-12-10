@@ -3,7 +3,8 @@
 # Called by .github/workflows/sidestore.yml. Writes apps/mobile/build/sidestore/<asset>.ipa and apps/mobile/build/sidestore/app.json.
 #
 # Env: CHANNEL (main|pr), RELEASE_TAG, COMMIT_SHA, GITHUB_REPOSITORY, GITHUB_RUN_NUMBER,
-#      and for PRs: PR_NUMBER, PR_TITLE, PR_URL.
+#      for main: RUNTIME_VERSION (native fingerprint + this script, see sidestore.yml), and for PRs:
+#      PR_NUMBER, PR_TITLE, PR_URL.
 set -euo pipefail
 : "${CHANNEL:?}" "${RELEASE_TAG:?}" "${COMMIT_SHA:?}" "${GITHUB_REPOSITORY:?}" "${GITHUB_RUN_NUMBER:?}"
 
@@ -32,6 +33,8 @@ else
 fi
 
 npx expo prebuild --platform ios
+# Shown in Settings, and baked into the embedded JS like it is into each over-the-air update.
+export EXPO_PUBLIC_COMMIT_SHA=$COMMIT_SHA
 xcodebuild -quiet -workspace ios/KashiKoi.xcworkspace -scheme KashiKoi \
   -configuration Release -destination 'generic/platform=iOS' \
   -derivedDataPath build/derived CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
@@ -44,6 +47,17 @@ plutil -replace CFBundleIdentifier -string "$BUNDLE_ID" "$APP/Info.plist"
 plutil -replace CFBundleDisplayName -string "$NAME" "$APP/Info.plist"
 plutil -replace CFBundleShortVersionString -string "$VERSION" "$APP/Info.plist"
 plutil -replace CFBundleVersion -string "$BUILD_NUMBER" "$APP/Info.plist"
+
+# Main builds pull the over-the-air updates published for exactly this native code
+# (apps/mobile/scripts/ota-update.ts), through the web app's apps/web/api/ios-update.ts.
+# PR builds keep expo-updates off and run the JS they were built with.
+if [ "$CHANNEL" = main ]; then
+  : "${RUNTIME_VERSION:?}"
+  plutil -replace EXUpdatesEnabled -bool YES "$APP/Expo.plist"
+  plutil -replace EXUpdatesRuntimeVersion -string "$RUNTIME_VERSION" "$APP/Expo.plist"
+  plutil -replace EXUpdatesURL -string \
+    "https://kashi-koi.vercel.app/api/ios-update?runtime=$RUNTIME_VERSION" "$APP/Expo.plist"
+fi
 
 OUT=build/sidestore
 ASSET="KashiKoi-$CHANNEL${PR_NUMBER:-}-$VERSION.ipa"
