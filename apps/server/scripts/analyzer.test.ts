@@ -171,6 +171,10 @@ test('the same Claude runner uses the breakdown prompt, schema and separate low 
 test('ClaudeAnalyzer rejects a missing answer or output that is not a result', async (t) => {
   const empty = fakeClaude(t, '');
   await assert.rejects(new ClaudeAnalyzer({ command: empty.command }).analyze(input), /Claude failed \(exit 0\)/);
+  const usage = fakeClaude(t, `console.log('Error: --json-schema is not a valid JSON Schema'); process.exit(1);`);
+  await assert.rejects(new ClaudeAnalyzer({ command: usage.command }).analyze(input), {
+    message: 'Claude failed (exit 1): Error: --json-schema is not a valid JSON Schema',
+  });
   const noAnswer = fakeClaude(
     t,
     `console.log(JSON.stringify({ type: 'result', is_error: false, result: 'Here is 朝の窓' }));`,

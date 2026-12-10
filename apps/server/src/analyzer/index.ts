@@ -74,7 +74,12 @@ export class ClaudeAnalyzer implements Analyzer, BreakdownAnalyzer {
       if (run.timedOut) throw new Error(`Claude timed out after ${timeoutMs / 1000}s`);
       const result = parseResult(run.stdout);
       if (run.code !== 0 || !result || result.is_error === true)
-        throw claudeFailure(result, run.stderr, `exit ${run.signal ?? run.code}`);
+        // Some CLI errors (a bad flag or schema) print plain text to stdout, so it backs up stderr.
+        throw claudeFailure(
+          result,
+          result ? run.stderr : `${run.stdout}\n${run.stderr}`,
+          `exit ${run.signal ?? run.code}`,
+        );
       if (!isRecord(result.structured_output)) throw claudeFailure(result, run.stderr, 'no answer');
       return result.structured_output;
     } finally {
