@@ -124,7 +124,9 @@ export function claudeFailure(result: Record<string, unknown> | undefined, stder
   const stderrLine = stderr.trim().split('\n').at(-1)?.trim();
   if (stderrLine) messages.push(stderrLine);
   const message = (messages[0] ?? 'no error message').replace(japanese, '…').slice(0, 300);
-  if (result?.api_error_status === 429 || messages.some((text) => usageLimit.test(text)))
+  // A successful run's `result` is model prose, which must not be read as a limit.
+  const prose = result?.is_error === false && typeof result.result === 'string' ? result.result.trim() : undefined;
+  if (result?.api_error_status === 429 || messages.some((text) => text !== prose && usageLimit.test(text)))
     return new UsageLimitError(message);
   return new Error(`Claude failed (${reason}): ${message}`);
 }

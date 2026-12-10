@@ -60,6 +60,8 @@ test('other failures keep the result message first and drop Japanese text', () =
     'Claude failed (no answer): error_max_turns',
   );
   assert.equal(claudeFailure(undefined, '', 'no answer').message, 'Claude failed (no answer): no error message');
+  const prose = claudeFailure({ is_error: false, result: 'I am over my quota of patience' }, '', 'no answer');
+  assert.ok(!(prose instanceof UsageLimitError));
 });
 
 /**
