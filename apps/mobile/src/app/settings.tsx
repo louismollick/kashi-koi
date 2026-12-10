@@ -115,7 +115,7 @@ function BuildSection() {
           label="Restart to update"
           detail={buildCommit}
           color={colors.coral}
-          onPress={() => void Updates.reloadAsync()}
+          onPress={() => void Updates.reloadAsync().catch(() => {})}
         />
       ) : (
         <Row label="Build" detail={buildCommit} />

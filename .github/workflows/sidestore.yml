@@ -64,7 +64,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # The native fingerprint. A published update for it means main's IPA already has this native code.
+      # The native fingerprint, plus the script that builds and patches the IPA. A published update
+      # for it means main's IPA already has this native code.
       - name: Runtime version
         id: runtime
         if: github.event_name == 'push'
@@ -72,7 +73,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          RUNTIME=$(npx expo-updates fingerprint:generate --platform ios | jq -r .hash)
+          FINGERPRINT=$(npx expo-updates fingerprint:generate --platform ios | jq -r .hash)
+          [[ $FINGERPRINT =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No fingerprint: $FINGERPRINT"; exit 1; }
+          RUNTIME=$({ echo "$FINGERPRINT"; cat ../../scripts/build-sidestore-ipa.sh; } | shasum | cut -c1-40)
           echo "version=$RUNTIME" >> "$GITHUB_OUTPUT"
           if gh release view ios-updates --json assets --jq '.assets[].name' 2>/dev/null | grep -qxF "$RUNTIME.json"; then
             echo "built=true" >> "$GITHUB_OUTPUT"
