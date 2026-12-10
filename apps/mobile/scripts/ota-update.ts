@@ -58,9 +58,7 @@ export function buildUpdate({
     createdAt,
     runtimeVersion,
     launchAsset: describe(bundle, extname(bundle), 'application/javascript', '.bundle'),
-    assets: assets.map((asset) =>
-      describe(asset.path, `.${asset.ext}`, 'application/octet-stream', `.${asset.ext}`),
-    ),
+    assets: assets.map((asset) => describe(asset.path, `.${asset.ext}`, 'application/octet-stream', `.${asset.ext}`)),
     metadata: {},
     // Constants.expoConfig reads this while an update is running.
     extra: { expoClient },
