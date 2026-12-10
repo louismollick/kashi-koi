@@ -113,7 +113,7 @@ export class ClaudeAnalyzer implements Analyzer, BreakdownAnalyzer {
 }
 
 // Wording from Claude Code results, for example "You've hit your limit · resets 5pm".
-const usageLimit = /usage[ _]limit|rate[ _]limit|hit your limit|limit reached|too many requests|\b429\b|quota/i;
+const usageLimit = /usage[ _]limit|rate[ _]limit|hit your limit|too many requests|\b429\b|quota/i;
 const japanese = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]+/gu;
 
 /** Classify a failed run from its result (`result` text, `api_error_status`), falling back to stderr. */
