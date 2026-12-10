@@ -142,7 +142,7 @@ jobs:
         env:
           EXPO_PUBLIC_COMMIT_SHA: ${{ github.sha }}
         run: |
-          npx expo export --platform ios --output-dir build/export
+          npx expo export --platform ios --output-dir build/export --clear
           npx tsx scripts/ota-update.ts build/export "$RUNTIME_VERSION" \
             "https://github.com/$GH_REPO/releases/download/ios-updates" build/update
       - name: Publish update
