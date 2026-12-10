@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { songAnalysisDraftJsonSchema } from '@kashi-koi/shared/analysis';
@@ -20,118 +20,115 @@ export class UsageLimitError extends Error {
   name = 'UsageLimitError';
 }
 
-type CodexOptions = {
+type ClaudeOptions = {
   model?: string;
-  reasoning?: string;
-  breakdownReasoning?: string;
+  effort?: string;
+  breakdownEffort?: string;
   command?: string;
   timeoutMs?: number;
   breakdownTimeoutMs?: number;
 };
 
+/** Replaces Claude Code's coding-agent system prompt; the task itself is in the user prompt. */
+const systemPrompt = 'You analyse Japanese song lyrics. Answer only through the structured output.';
+
 /**
- * Runs `codex exec` on the CODEX_HOME login, one process per request, in a fresh empty directory.
- * Callers sanitize failure messages before logging or storing them.
+ * Runs `claude -p` on the CLAUDE_CODE_OAUTH_TOKEN login (or the host's own login), one process per
+ * request, in a fresh empty directory. Callers sanitize failure messages before logging or storing them.
  */
-export class CodexAnalyzer implements Analyzer, BreakdownAnalyzer {
+export class ClaudeAnalyzer implements Analyzer, BreakdownAnalyzer {
   readonly model: string;
-  private readonly reasoning: string;
-  private readonly breakdownReasoning: string;
+  private readonly effort: string;
+  private readonly breakdownEffort: string;
   private readonly command: string;
   private readonly timeoutMs: number;
   private readonly breakdownTimeoutMs: number;
 
-  constructor(options: CodexOptions = {}) {
-    this.model = options.model ?? process.env.KASHI_MODEL ?? 'gpt-6.1-sol';
-    this.reasoning = options.reasoning ?? process.env.KASHI_REASONING ?? 'medium';
-    this.breakdownReasoning = options.breakdownReasoning ?? process.env.KASHI_BREAKDOWN_REASONING ?? 'low';
-    this.command = options.command ?? 'codex';
+  constructor(options: ClaudeOptions = {}) {
+    this.model = options.model ?? process.env.KASHI_MODEL ?? 'claude-opus-5-5';
+    this.effort = options.effort ?? process.env.KASHI_EFFORT ?? 'medium';
+    this.breakdownEffort = options.breakdownEffort ?? process.env.KASHI_BREAKDOWN_EFFORT ?? 'low';
+    this.command = options.command ?? 'claude';
     this.timeoutMs = options.timeoutMs ?? 5 * 60_000;
     this.breakdownTimeoutMs = options.breakdownTimeoutMs ?? 60_000;
   }
 
   analyze(input: AnalyzerInput): Promise<unknown> {
-    return this.run(buildPrompt(input), songAnalysisDraftJsonSchema, this.reasoning, this.timeoutMs);
+    return this.run(buildPrompt(input), songAnalysisDraftJsonSchema, this.effort, this.timeoutMs);
   }
 
   breakdown(input: BreakdownInput): Promise<unknown> {
     return this.run(
       buildBreakdownPrompt(input),
       breakdownDraftJsonSchema,
-      this.breakdownReasoning,
+      this.breakdownEffort,
       this.breakdownTimeoutMs,
     );
   }
 
-  /** Execute either structured prompt with its own schema and reasoning effort. */
-  private async run(prompt: string, schema: object, reasoning: string, timeoutMs: number): Promise<unknown> {
-    const dir = await mkdtemp(join(tmpdir(), 'kashi-codex-'));
+  /** Execute either structured prompt with its own schema and effort. */
+  private async run(prompt: string, schema: object, effort: string, timeoutMs: number): Promise<unknown> {
+    const dir = await mkdtemp(join(tmpdir(), 'kashi-claude-'));
     try {
-      const cwd = join(dir, 'work');
-      const schemaPath = join(dir, 'schema.json');
-      const outPath = join(dir, 'out.json');
-      await mkdir(cwd);
-      await writeFile(schemaPath, JSON.stringify(schema));
-
-      const run = await runProcess(this.command, this.args(schemaPath, outPath, reasoning), cwd, prompt, timeoutMs);
-      if (run.timedOut) throw new Error(`Codex timed out after ${timeoutMs / 1000}s`);
-      if (run.code !== 0) throw codexFailure(run.stdout, run.stderr, `exit ${run.signal ?? run.code}`);
-
-      const answer = await readFile(outPath, 'utf8').catch(() => '');
-      if (!answer.trim()) throw codexFailure(run.stdout, run.stderr, 'no answer');
-      try {
-        return JSON.parse(answer);
-      } catch {
-        throw new Error('Codex answer was not valid JSON');
-      }
+      const run = await runProcess(this.command, this.args(schema, effort), dir, prompt, timeoutMs);
+      if (run.timedOut) throw new Error(`Claude timed out after ${timeoutMs / 1000}s`);
+      const result = parseResult(run.stdout);
+      if (run.code !== 0 || !result || result.is_error === true)
+        // Some CLI errors (a bad flag or schema) print plain text to stdout, so it backs up stderr.
+        throw claudeFailure(
+          result,
+          result ? run.stderr : `${run.stdout}\n${run.stderr}`,
+          `exit ${run.signal ?? run.code}`,
+        );
+      if (!isRecord(result.structured_output)) throw claudeFailure(result, run.stderr, 'no answer');
+      return result.structured_output;
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
   }
 
-  private args(schemaPath: string, outPath: string, reasoning: string) {
+  private args(schema: object, effort: string) {
+    // The CLI's validator does not resolve the draft 2020-12 meta-schema URI, so `$schema` is dropped.
+    const { $schema: _, ...jsonSchema } = schema as Record<string, unknown>;
     return [
-      'exec',
-      '-',
-      '--json',
-      '--output-schema',
-      schemaPath,
-      '-o',
-      outPath,
-      '--ephemeral',
-      '--skip-git-repo-check',
-      '--sandbox',
-      'read-only',
-      // Host config, MCP servers, exec rules and ChatGPT connectors stay out of analyses.
-      '--ignore-user-config',
-      '--ignore-rules',
-      '--disable',
-      'apps',
-      '--disable',
-      'plugins',
-      '-m',
+      '-p',
+      '--output-format',
+      'json',
+      '--json-schema',
+      JSON.stringify(jsonSchema),
+      '--model',
       this.model,
-      '-c',
-      `model_reasoning_effort=${JSON.stringify(reasoning)}`,
-      '-c',
-      'features.shell_tool=false',
-      '-c',
-      'web_search="disabled"',
+      '--effort',
+      effort,
+      '--system-prompt',
+      systemPrompt,
+      // No tools, no saved session, and none of the host's CLAUDE.md, skills, plugins, hooks or MCP servers.
+      '--tools',
+      '',
+      '--no-session-persistence',
+      '--safe-mode',
+      '--strict-mcp-config',
     ];
   }
 }
 
-const usageLimit = /usage[ _]limit|rate[ _]limit|too many requests|\b429\b|quota/i;
+// Wording from Claude Code results, for example "You've hit your limit · resets 5pm".
+const usageLimit = /usage[ _]limit|rate[ _]limit|hit your limit|too many requests|\b429\b|quota/i;
 const japanese = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]+/gu;
 
-/** Classify a failed run from its JSONL events (`turn.failed`, `error`), falling back to stderr. */
-export function codexFailure(stdout: string, stderr: string, reason: string): Error {
-  const messages = eventMessages(stdout);
+/** Classify a failed run from its result (`result` text, `api_error_status`), falling back to stderr. */
+export function claudeFailure(result: Record<string, unknown> | undefined, stderr: string, reason: string): Error {
+  const messages: string[] = [];
+  if (typeof result?.result === 'string' && result.result.trim()) messages.push(result.result.trim());
+  else if (typeof result?.subtype === 'string' && result.subtype !== 'success') messages.push(result.subtype);
   const stderrLine = stderr.trim().split('\n').at(-1)?.trim();
   if (stderrLine) messages.push(stderrLine);
   const message = (messages[0] ?? 'no error message').replace(japanese, '…').slice(0, 300);
-  if (messages.some((text) => usageLimit.test(text))) return new UsageLimitError(message);
-  return new Error(`Codex failed (${reason}): ${message}`);
+  // A successful run's `result` is model prose, which must not be read as a limit.
+  const prose = result?.is_error === false && typeof result.result === 'string' ? result.result.trim() : undefined;
+  if (result?.api_error_status === 429 || messages.some((text) => text !== prose && usageLimit.test(text)))
+    return new UsageLimitError(message);
+  return new Error(`Claude failed (${reason}): ${message}`);
 }
 
 /** Keep bounded failure details while removing source lines and Japanese text. */
@@ -142,23 +139,14 @@ export function errorMessage(error: unknown, lines: string[]) {
   return message.replace(japanese, '…').slice(0, 400);
 }
 
-/** Failure messages, the turn's own failure first, then the last stream error. */
-function eventMessages(stdout: string) {
-  const failed: string[] = [];
-  const errors: string[] = [];
-  for (const line of stdout.split('\n')) {
-    let event: unknown;
-    try {
-      event = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    if (!isRecord(event)) continue;
-    if (event.type === 'turn.failed' && isRecord(event.error) && typeof event.error.message === 'string')
-      failed.push(event.error.message);
-    if (event.type === 'error' && typeof event.message === 'string') errors.push(event.message);
+/** The CLI prints one JSON result object; anything else (a crash, a usage error) is not a result. */
+function parseResult(stdout: string): Record<string, unknown> | undefined {
+  try {
+    const result: unknown = JSON.parse(stdout);
+    return isRecord(result) ? result : undefined;
+  } catch {
+    return undefined;
   }
-  return [...failed, ...errors.reverse()];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -188,7 +176,7 @@ function runProcess(command: string, args: string[], cwd: string, stdin: string,
     child.stdin.on('error', () => {});
     child.on('error', (error) => {
       clearTimeout(timer);
-      reject(new Error(`Could not start Codex: ${error.message}`));
+      reject(new Error(`Could not start Claude: ${error.message}`));
     });
     child.on('close', (code, signal) => {
       clearTimeout(timer);

@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { serve } from '@hono/node-server';
-import { type Analyzer, type BreakdownAnalyzer, CodexAnalyzer } from './analyzer/index.ts';
+import { type Analyzer, type BreakdownAnalyzer, ClaudeAnalyzer } from './analyzer/index.ts';
 import { createApi } from './api.ts';
 import { openDatabase, type Store } from './db/index.ts';
 import { Worker } from './worker.ts';
@@ -48,7 +48,7 @@ export function main() {
   if (!adminToken?.trim()) throw new Error('KASHI_ADMIN_TOKEN is required');
   const port = Number(process.env.PORT ?? 8787);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be between 1 and 65535');
-  const analyzer = new CodexAnalyzer();
+  const analyzer = new ClaudeAnalyzer();
   const instance = startServer({ store: openDatabase(), analyzer, breakdownAnalyzer: analyzer, adminToken, port });
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, () => {

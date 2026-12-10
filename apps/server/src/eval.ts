@@ -3,7 +3,7 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type SongAnalysisDraft, songAnalysisDraftSchema } from '@kashi-koi/shared/analysis';
 import { analyzeWithRetry } from './analyzer/attempts.ts';
-import { type Analyzer, CodexAnalyzer, UsageLimitError } from './analyzer/index.ts';
+import { type Analyzer, ClaudeAnalyzer, UsageLimitError } from './analyzer/index.ts';
 
 /** An eval fixture: original lyrics plus what a reader should look for in the analysis. */
 type Fixture = { title: string; artist?: string; lines: string[]; checks: string[] };
@@ -93,7 +93,7 @@ async function main() {
         .filter((name) => name.endsWith('.json'))
         .sort()
         .map((name) => join(evalDir, name));
-  const analyzer = new CodexAnalyzer();
+  const analyzer = new ClaudeAnalyzer();
   console.log(`Model ${analyzer.model}, ${files.length} fixture${files.length === 1 ? '' : 's'}\n`);
 
   let failures = 0;
