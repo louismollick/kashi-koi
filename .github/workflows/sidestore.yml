@@ -54,6 +54,8 @@ jobs:
     concurrency:
       group: sidestore-${{ github.event.pull_request.number || 'main' }}
       cancel-in-progress: true
+    outputs:
+      runtime: ${{ steps.runtime.outputs.version }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -64,8 +66,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # The native fingerprint, plus the script that builds and patches the IPA. A published update
-      # for it means main's IPA already has this native code.
+      # The native fingerprint, plus the script that builds and patches the IPA. Main's IPA in
+      # SideStore records the one it was built for; a match means it already has this native code.
       - name: Runtime version
         id: runtime
         if: github.event_name == 'push'
@@ -77,7 +79,7 @@ jobs:
           [[ $FINGERPRINT =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No fingerprint: $FINGERPRINT"; exit 1; }
           RUNTIME=$({ echo "$FINGERPRINT"; cat ../../scripts/build-sidestore-ipa.sh; } | shasum | cut -c1-40)
           echo "version=$RUNTIME" >> "$GITHUB_OUTPUT"
-          if gh release view ios-updates --json assets --jq '.assets[].name' 2>/dev/null | grep -qxF "$RUNTIME.json"; then
+          if [ "$(gh release download ios-main --pattern runtime.txt --output - 2>/dev/null)" = "$RUNTIME" ]; then
             echo "built=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Build IPA
@@ -95,33 +97,58 @@ jobs:
         if: steps.runtime.outputs.built != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          RUNTIME_VERSION: ${{ steps.runtime.outputs.version }}
         run: |
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 ||
             gh release create "$RELEASE_TAG" --prerelease --title "$RELEASE_TAG" --notes 'Unsigned SideStore build.'
           # IPA before app.json, so the entry never points at a missing file.
           gh release upload "$RELEASE_TAG" apps/mobile/build/sidestore/*.ipa --clobber
           gh release upload "$RELEASE_TAG" apps/mobile/build/sidestore/app.json --clobber
+          # Last, so it only ever claims a build the source entry already points at.
+          if [ -n "$RUNTIME_VERSION" ]; then
+            echo "$RUNTIME_VERSION" > runtime.txt
+            gh release upload "$RELEASE_TAG" runtime.txt --clobber
+          fi
           # Keep the previous IPA too, for anyone still holding the old source.json.
           for OLD in $(gh release view "$RELEASE_TAG" --json assets --jq '
             .assets | map(select(.name | endswith(".ipa"))) | sort_by(.createdAt) | reverse | .[2:][].name'); do
             gh release delete-asset "$RELEASE_TAG" "$OLD" --yes
           done
+
+  # Publishes main's JS and assets as an over-the-air update for the runtime the build resolved.
+  # A separate job, so a failed publish doesn't hold back the SideStore source.
+  update:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: macos-26
+    timeout-minutes: 30
+    # The newest push wins; the manifest uploads last, so a cancelled publish leaves the old one whole.
+    concurrency:
+      group: sidestore-update
+      cancel-in-progress: true
+    env:
+      RUNTIME_VERSION: ${{ needs.build.outputs.runtime }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
       - name: Export update
-        if: github.event_name == 'push'
         working-directory: apps/mobile
         env:
           EXPO_PUBLIC_COMMIT_SHA: ${{ github.sha }}
-          RUNTIME_VERSION: ${{ steps.runtime.outputs.version }}
         run: |
           npx expo export --platform ios --output-dir build/export
           npx tsx scripts/ota-update.ts build/export "$RUNTIME_VERSION" \
             "https://github.com/$GH_REPO/releases/download/ios-updates" build/update
       - name: Publish update
-        if: github.event_name == 'push'
         working-directory: apps/mobile/build/update
         env:
           GH_TOKEN: ${{ github.token }}
-          RUNTIME_VERSION: ${{ steps.runtime.outputs.version }}
         run: |
           gh release view ios-updates >/dev/null 2>&1 ||
             gh release create ios-updates --prerelease --title ios-updates \
@@ -135,8 +162,8 @@ jobs:
           done
           [ ${#NEW[@]} -eq 0 ] || gh release upload ios-updates "${NEW[@]}"
           gh release upload ios-updates "$RUNTIME_VERSION.json" --clobber
-          # Drop files this update doesn't use, older fingerprints' manifests included: a manifest
-          # left behind would make a later revert to that fingerprint skip its IPA build.
+          # Drop files this update doesn't use, older runtimes' manifests included: their IPAs are
+          # gone from SideStore, and phones still on one just get "no update".
           for OLD in $EXISTING; do
             [ -e "$OLD" ] || gh release delete-asset ios-updates "$OLD" --yes
           done

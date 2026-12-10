@@ -8,7 +8,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** The part of `expo export`'s metadata.json this reads. */
@@ -24,38 +24,42 @@ const md5 = (data: Buffer) => createHash('md5').update(data).digest('hex');
 
 /**
  * Builds the manifest (Expo Updates protocol, https://docs.expo.dev/technical-specs/expo-updates-1/)
- * for one export. Files are content-addressed, so an unchanged font keeps its name across updates.
+ * for one export. Files are named by the md5 of their bytes, so an unchanged font keeps its name
+ * across updates and a name never points at different bytes. `createdAt` orders updates on the
+ * phone, so CI passes the commit time: republishing an older commit never replaces newer JS.
  */
 export function buildUpdate({
   exportDir,
   runtimeVersion,
   baseUrl,
   expoClient,
+  createdAt,
   id = randomUUID(),
-  createdAt = new Date().toISOString(),
 }: {
   exportDir: string;
   runtimeVersion: string;
   baseUrl: string;
   expoClient: unknown;
+  createdAt: string;
   id?: string;
-  createdAt?: string;
 }) {
   const metadata: ExportMetadata = JSON.parse(readFileSync(join(exportDir, 'metadata.json'), 'utf8'));
   const { bundle, assets } = metadata.fileMetadata.ios;
   const files: UpdateFile[] = [];
-  const describe = (path: string, name: string, contentType: string, fileExtension: string) => {
+  const describe = (path: string, extension: string, contentType: string, fileExtension: string) => {
     const data = readFileSync(join(exportDir, path));
+    const key = md5(data);
+    const name = `${key}${extension}`;
     files.push({ path, name });
-    return { hash: sha256(data), key: md5(data), contentType, fileExtension, url: `${baseUrl}/${name}` };
+    return { hash: sha256(data), key, contentType, fileExtension, url: `${baseUrl}/${name}` };
   };
   const manifest = {
     id,
     createdAt,
     runtimeVersion,
-    launchAsset: describe(bundle, basename(bundle), 'application/javascript', '.bundle'),
+    launchAsset: describe(bundle, extname(bundle), 'application/javascript', '.bundle'),
     assets: assets.map((asset) =>
-      describe(asset.path, `${basename(asset.path)}.${asset.ext}`, 'application/octet-stream', `.${asset.ext}`),
+      describe(asset.path, `.${asset.ext}`, 'application/octet-stream', `.${asset.ext}`),
     ),
     metadata: {},
     // Constants.expoConfig reads this while an update is running.
@@ -72,7 +76,9 @@ if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
   const expoClient = JSON.parse(
     execFileSync('npx', ['expo', 'config', '--type', 'public', '--json'], { encoding: 'utf8' }),
   );
-  const { manifest, files } = buildUpdate({ exportDir, runtimeVersion, baseUrl, expoClient });
+  const commitTime = execFileSync('git', ['show', '-s', '--format=%cI', 'HEAD'], { encoding: 'utf8' }).trim();
+  const createdAt = new Date(commitTime).toISOString();
+  const { manifest, files } = buildUpdate({ exportDir, runtimeVersion, baseUrl, expoClient, createdAt });
   mkdirSync(outDir, { recursive: true });
   for (const file of files) copyFileSync(join(exportDir, file.path), join(outDir, file.name));
   writeFileSync(join(outDir, `${runtimeVersion}.json`), JSON.stringify(manifest));
