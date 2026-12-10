@@ -1,4 +1,4 @@
-// GET /api/ios-update?runtime=<native fingerprint>
+// GET /api/ios-update?runtime=<runtime version: native fingerprint + IPA build script, 40 hex>
 //
 // The over-the-air update manifest for one native build of the iOS app (main's SideStore build
 // asks here on launch, see scripts/build-sidestore-ipa.sh). CI publishes the manifest and its

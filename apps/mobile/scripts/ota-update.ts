@@ -25,22 +25,22 @@ const md5 = (data: Buffer) => createHash('md5').update(data).digest('hex');
 /**
  * Builds the manifest (Expo Updates protocol, https://docs.expo.dev/technical-specs/expo-updates-1/)
  * for one export. Files are named by the md5 of their bytes, so an unchanged font keeps its name
- * across updates and a name never points at different bytes. `createdAt` orders updates on the
- * phone, so CI passes the commit time: republishing an older commit never replaces newer JS.
+ * across updates and a name never points at different bytes. Phones only take an update created
+ * after the JS they run, the IPA's included, so `createdAt` is the publish time.
  */
 export function buildUpdate({
   exportDir,
   runtimeVersion,
   baseUrl,
   expoClient,
-  createdAt,
+  createdAt = new Date().toISOString(),
   id = randomUUID(),
 }: {
   exportDir: string;
   runtimeVersion: string;
   baseUrl: string;
   expoClient: unknown;
-  createdAt: string;
+  createdAt?: string;
   id?: string;
 }) {
   const metadata: ExportMetadata = JSON.parse(readFileSync(join(exportDir, 'metadata.json'), 'utf8'));
@@ -74,9 +74,7 @@ if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
   const expoClient = JSON.parse(
     execFileSync('npx', ['expo', 'config', '--type', 'public', '--json'], { encoding: 'utf8' }),
   );
-  const commitTime = execFileSync('git', ['show', '-s', '--format=%cI', 'HEAD'], { encoding: 'utf8' }).trim();
-  const createdAt = new Date(commitTime).toISOString();
-  const { manifest, files } = buildUpdate({ exportDir, runtimeVersion, baseUrl, expoClient, createdAt });
+  const { manifest, files } = buildUpdate({ exportDir, runtimeVersion, baseUrl, expoClient });
   mkdirSync(outDir, { recursive: true });
   for (const file of files) copyFileSync(join(exportDir, file.path), join(outDir, file.name));
   writeFileSync(join(outDir, `${runtimeVersion}.json`), JSON.stringify(manifest));

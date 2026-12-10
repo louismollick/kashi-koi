@@ -10,7 +10,8 @@ name: SideStore
 #
 # Pushes to main also publish an over-the-air update (release ios-updates) that the installed
 # main app downloads on launch, through apps/web/api/ios-update.ts. Main only gets a new IPA
-# when the native fingerprint changes, so SideStore offers an update only when one is needed.
+# when the runtime version (native fingerprint + the IPA build script) changes, so SideStore
+# offers an update only when one is needed.
 
 on:
   push:
@@ -150,9 +151,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # A rerun of an older commit would publish its JS as newer than what phones run now.
+          if [ "$GITHUB_RUN_ATTEMPT" != 1 ] &&
+            [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
+            echo "::notice::$GITHUB_SHA is no longer main's tip; not publishing it."
+            exit 0
+          fi
           gh release view ios-updates >/dev/null 2>&1 ||
             gh release create ios-updates --prerelease --title ios-updates \
-              --notes 'Over-the-air updates for the main SideStore build, one manifest per native fingerprint.'
+              --notes 'Over-the-air updates for the main SideStore build, one manifest per runtime version.'
           EXISTING=$(gh release view ios-updates --json assets --jq '.assets[].name')
           # Files are content-addressed, so only new ones upload. The manifest goes last, so it
           # never points at a missing file.

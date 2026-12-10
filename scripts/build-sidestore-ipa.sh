@@ -3,7 +3,8 @@
 # Called by .github/workflows/sidestore.yml. Writes apps/mobile/build/sidestore/<asset>.ipa and apps/mobile/build/sidestore/app.json.
 #
 # Env: CHANNEL (main|pr), RELEASE_TAG, COMMIT_SHA, GITHUB_REPOSITORY, GITHUB_RUN_NUMBER,
-#      for main: RUNTIME_VERSION (the native fingerprint), and for PRs: PR_NUMBER, PR_TITLE, PR_URL.
+#      for main: RUNTIME_VERSION (native fingerprint + this script, see sidestore.yml), and for PRs:
+#      PR_NUMBER, PR_TITLE, PR_URL.
 set -euo pipefail
 : "${CHANNEL:?}" "${RELEASE_TAG:?}" "${COMMIT_SHA:?}" "${GITHUB_REPOSITORY:?}" "${GITHUB_RUN_NUMBER:?}"
 
