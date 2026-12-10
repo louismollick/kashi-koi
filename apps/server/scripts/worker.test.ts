@@ -132,20 +132,20 @@ test('failure logs also redact source lines without Japanese script', async (t) 
   assert.equal(store.getJob(input.fingerprint)?.error, 'Failed on …');
 });
 
-test('the last sanitized Codex failure is included in the final job error', async (t) => {
+test('the last sanitized Claude failure is included in the final job error', async (t) => {
   const { store } = testStore(t);
   store.enqueue(input);
   const analyzer: Analyzer = {
     model,
     async analyze() {
-      throw new Error('Codex failed (exit 1): workspace routing discovery failed');
+      throw new Error('Claude failed (exit 1): API Error: 500');
     },
   };
   const worker = new Worker(store, analyzer);
   for (let attempt = 0; attempt < 3; attempt++) await worker.runNext();
   assert.equal(
     store.getJob(input.fingerprint)?.error,
-    'Analyzer failed after 3 attempts: Codex failed (exit 1): workspace routing discovery failed',
+    'Analyzer failed after 3 attempts: Claude failed (exit 1): API Error: 500',
   );
 });
 
@@ -211,7 +211,7 @@ test('boot recovery retains the last failure when a later attempt exhausts the j
   const { store } = testStore(t);
   store.enqueue(input);
   store.claimNext();
-  store.retry(input.fingerprint, 'Codex timed out after 300s');
+  store.retry(input.fingerprint, 'Claude timed out after 300s');
   for (let attempt = 0; attempt < 2; attempt++) {
     store.claimNext();
     store.recoverRunning();
@@ -223,7 +223,7 @@ test('boot recovery retains the last failure when a later attempt exhausts the j
     },
   };
   await new Worker(store, analyzer).runNext();
-  assert.equal(store.getJob(input.fingerprint)?.error, 'Analyzer failed after 3 attempts: Codex timed out after 300s');
+  assert.equal(store.getJob(input.fingerprint)?.error, 'Analyzer failed after 3 attempts: Claude timed out after 300s');
   assert.deepEqual(store.getJob(input.fingerprint)?.lines, []);
 });
 
@@ -446,7 +446,7 @@ test('a valid first draft with advice is kept when the retry is invalid, throws 
   const retries: Array<() => unknown> = [
     () => ({ ...first, lines: [] }),
     () => {
-      throw new Error('Codex timed out after 300s');
+      throw new Error('Claude timed out after 300s');
     },
     () => {
       throw new UsageLimitError('Usage limit');

@@ -19,7 +19,7 @@ export class Worker {
     private readonly now = Date.now,
   ) {}
 
-  /** Process at most one job. Exposed so queue behavior can be tested without timers or Codex. */
+  /** Process at most one job. Exposed so queue behavior can be tested without timers or Claude. */
   async runNext(): Promise<boolean> {
     if (this.busy) throw new Error('Worker is already processing a job');
     if (this.now() < this.pausedUntil) return false;

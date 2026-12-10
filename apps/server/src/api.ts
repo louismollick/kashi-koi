@@ -4,7 +4,7 @@ import { hasJapanese } from '@kashi-koi/shared/lyrics';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
-import { type BreakdownAnalyzer, CodexAnalyzer, errorMessage, UsageLimitError } from './analyzer/index.ts';
+import { type BreakdownAnalyzer, ClaudeAnalyzer, errorMessage, UsageLimitError } from './analyzer/index.ts';
 import { BreakdownBusyError, createBreakdownGenerator } from './breakdowns.ts';
 import type { Store } from './db/index.ts';
 
@@ -22,7 +22,7 @@ const requestSchema = z.strictObject({
 const digest = (value: string) => createHash('sha256').update(value).digest();
 
 /** Public cached reads; generation requires the owner's bearer token. */
-export function createApi(store: Store, adminToken: string, analyzer: BreakdownAnalyzer = new CodexAnalyzer()) {
+export function createApi(store: Store, adminToken: string, analyzer: BreakdownAnalyzer = new ClaudeAnalyzer()) {
   if (!adminToken.trim()) throw new Error('KASHI_ADMIN_TOKEN is required');
   const expectedToken = digest(adminToken);
   const authorized = (authorization = '') => {
