@@ -21,6 +21,8 @@ import {
 import { ScreenHeader } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { Label, PixelToggle, Row, SectionHeader, Segmented, styles } from '@/components/ui';
+import { buildCommit } from '@/updates';
+import * as Updates from 'expo-updates';
 
 /** "4:02 PM" today, "Oct 21" before that. */
 const when = (at: number | null) => {
@@ -100,6 +102,25 @@ function Field({
         style={{ ...font('body'), flex: 2, color: colors.text, height: 50, fontSize: 15, textAlign: 'right' }}
       />
     </Row>
+  );
+}
+
+/** The commit running now. Once a downloaded update is waiting, tapping restarts into it. */
+function BuildSection() {
+  const { isUpdatePending } = Updates.useUpdates();
+  return (
+    <Section title="App">
+      {isUpdatePending ? (
+        <Row
+          label="Restart to update"
+          detail={buildCommit}
+          color={colors.coral}
+          onPress={() => void Updates.reloadAsync()}
+        />
+      ) : (
+        <Row label="Build" detail={buildCommit} />
+      )}
+    </Section>
   );
 }
 
@@ -335,6 +356,7 @@ export default function SettingsScreen() {
           />
           <Row label="Analyzed" detail={songs(analyzed)} />
         </Section>
+        <BuildSection />
       </ScrollView>
     </View>
   );

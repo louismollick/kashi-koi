@@ -7,6 +7,10 @@ name: SideStore
 #
 # Each app lives in its own release (ios-main, ios-pr-<n>) holding the IPA and its source
 # entry (app.json). source.json is rebuilt from those releases, so it never drifts.
+#
+# Pushes to main also publish an over-the-air update (release ios-updates) that the installed
+# main app downloads on launch, through apps/web/api/ios-update.ts. Main only gets a new IPA
+# when the native fingerprint changes, so SideStore offers an update only when one is needed.
 
 on:
   push:
@@ -60,16 +64,32 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # The native fingerprint. A published update for it means main's IPA already has this native code.
+      - name: Runtime version
+        id: runtime
+        if: github.event_name == 'push'
+        working-directory: apps/mobile
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RUNTIME=$(npx expo-updates fingerprint:generate --platform ios | jq -r .hash)
+          echo "version=$RUNTIME" >> "$GITHUB_OUTPUT"
+          if gh release view ios-updates --json assets --jq '.assets[].name' 2>/dev/null | grep -qxF "$RUNTIME.json"; then
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Build IPA
+        if: steps.runtime.outputs.built != 'true'
         env:
           CHANNEL: ${{ github.event_name == 'push' && 'main' || 'pr' }}
           COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_URL: ${{ github.event.pull_request.html_url }}
+          RUNTIME_VERSION: ${{ steps.runtime.outputs.version }}
         working-directory: apps/mobile
         run: ../../scripts/build-sidestore-ipa.sh
       - name: Upload to release
+        if: steps.runtime.outputs.built != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -82,6 +102,40 @@ jobs:
           for OLD in $(gh release view "$RELEASE_TAG" --json assets --jq '
             .assets | map(select(.name | endswith(".ipa"))) | sort_by(.createdAt) | reverse | .[2:][].name'); do
             gh release delete-asset "$RELEASE_TAG" "$OLD" --yes
+          done
+      - name: Export update
+        if: github.event_name == 'push'
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_COMMIT_SHA: ${{ github.sha }}
+          RUNTIME_VERSION: ${{ steps.runtime.outputs.version }}
+        run: |
+          npx expo export --platform ios --output-dir build/export
+          npx tsx scripts/ota-update.ts build/export "$RUNTIME_VERSION" \
+            "https://github.com/$GH_REPO/releases/download/ios-updates" build/update
+      - name: Publish update
+        if: github.event_name == 'push'
+        working-directory: apps/mobile/build/update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNTIME_VERSION: ${{ steps.runtime.outputs.version }}
+        run: |
+          gh release view ios-updates >/dev/null 2>&1 ||
+            gh release create ios-updates --prerelease --title ios-updates \
+              --notes 'Over-the-air updates for the main SideStore build, one manifest per native fingerprint.'
+          EXISTING=$(gh release view ios-updates --json assets --jq '.assets[].name')
+          # Files are content-addressed, so only new ones upload. The manifest goes last, so it
+          # never points at a missing file.
+          NEW=()
+          for FILE in *; do
+            [ "$FILE" = "$RUNTIME_VERSION.json" ] || grep -qxF "$FILE" <<<"$EXISTING" || NEW+=("$FILE")
+          done
+          [ ${#NEW[@]} -eq 0 ] || gh release upload ios-updates "${NEW[@]}"
+          gh release upload ios-updates "$RUNTIME_VERSION.json" --clobber
+          # Drop files this update doesn't use, older fingerprints' manifests included: a manifest
+          # left behind would make a later revert to that fingerprint skip its IPA build.
+          for OLD in $EXISTING; do
+            [ -e "$OLD" ] || gh release delete-asset ios-updates "$OLD" --yes
           done
 
   cleanup:

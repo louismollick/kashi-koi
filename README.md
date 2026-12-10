@@ -46,6 +46,8 @@ Add this source in SideStore: `https://github.com/louismollick/kashi-koi/release
 
 It lists the latest `main` build plus one app per PR labeled `ios-build`. PR apps install side by side with main. Removing the label or closing the PR removes its app from the source. See `.github/workflows/sidestore.yml`.
 
+The main app gets JS and asset changes as over-the-air updates. Each push to main publishes one; the app downloads it on launch (not in Offline mode) and runs it from the next launch, or right away with Restart to update in Settings, which also shows the running commit. SideStore only offers a new main build when native code changes, by the Expo fingerprint of the native project. PR apps don't update over the air. Manifests reach the app through `apps/web/api/ios-update.ts`, because expo-updates needs a response header that GitHub release downloads can't send.
+
 ## Use
 
 - Log in with your server URL, username and password. The app offers the Japanese to English language download, then syncs the library and checks songs for synced lyrics. Translation continues on the phone while the app is open, with the playing song and its queue first. Retry the language download in Settings.
