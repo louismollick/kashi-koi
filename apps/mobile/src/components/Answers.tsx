@@ -3,13 +3,13 @@ import { colors } from '@/constants/theme';
 import { gapOf } from '@kashi-koi/core/lyrics/choices';
 import type { Choice } from '@kashi-koi/core/types/domain';
 import { Icon } from './Icon';
-import { PixelFrame } from './PixelFrame';
 import { Button, Label } from './ui';
 
 /**
- * Meaning Match choices. When the choices only differ in one phrase (a sentence with a quiz), each button holds
- * just that phrase and the sentence around it is shown once with a gap (see `GapSentence`). Otherwise each button
- * holds a whole translation. After an answer the right choice turns green, and a picked decoy shows its reason.
+ * Meaning Match choices as full-width pixel buttons, each numbered at its right edge. When the choices only differ in
+ * one phrase (a sentence with a quiz), each button holds just that phrase and the sentence around it is shown once
+ * with a gap (see `GapSentence`). Otherwise each button holds a whole translation. After an answer the right choice
+ * turns green with a check, and a picked decoy shows its reason.
  */
 export function Answers({
   choices,
@@ -32,31 +32,26 @@ export function Answers({
             key={`${index}:${choice.text}`}
             label={label}
             onPress={() => onAnswer(choice.text)}
-            fill={correct ? colors.greenDeep : wrong ? '#5c2632' : colors.maroon}
-            border={correct ? colors.green : wrong ? colors.red : '#9a6270'}
+            fill={correct ? colors.greenDeep : wrong ? '#5c2632' : colors.panel}
+            border={correct ? colors.green : wrong ? colors.red : colors.track}
             style={{ opacity: selected !== null && !correct && !wrong ? 0.55 : 1 }}
-            contentStyle={{ minHeight: 52, paddingHorizontal: 12, paddingVertical: 8 }}
+            contentStyle={{ minHeight: 52, paddingHorizontal: 14, paddingVertical: 8, alignItems: 'stretch' }}
           >
-            <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' }}>
-              <View style={{ flex: 1, paddingHorizontal: 30, gap: 4 }}>
-                <Label numberOfLines={gap ? 2 : 4} style={{ textAlign: 'center', fontSize: 17, lineHeight: 23 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Label numberOfLines={gap ? 2 : 4} style={{ fontSize: 17, lineHeight: 23 }}>
                   {label}
                 </Label>
                 {wrong && choice.reason && (
-                  <Label style={{ textAlign: 'center', fontSize: 13, lineHeight: 18, color: colors.cream }}>
-                    {choice.reason}
-                  </Label>
+                  <Label style={{ fontSize: 13, lineHeight: 18, color: colors.cream }}>{choice.reason}</Label>
                 )}
               </View>
-              {correct && (
-                <PixelFrame
-                  fill="#25b36b"
-                  border={null}
-                  style={{ position: 'absolute', right: 0 }}
-                  contentStyle={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <Icon name="check" color="#ffffff" size={22} />
-                </PixelFrame>
+              {correct ? (
+                <Icon name="check" color={colors.green} size={22} />
+              ) : (
+                <Label pixel style={{ fontSize: 18, color: colors.dim }}>
+                  {index + 1}
+                </Label>
               )}
             </View>
           </Button>
@@ -78,10 +73,9 @@ export function GapSentence({ gap, answer }: { gap: { before: string; after: str
         style={{
           fontSize: 17,
           lineHeight: 26,
-          fontWeight: '700',
-          color: colors.combo,
+          color: answer ? colors.green : colors.coral,
           textDecorationLine: 'underline',
-          textDecorationColor: colors.combo,
+          textDecorationColor: answer ? colors.green : colors.coral,
         }}
       >
         {answer ?? ' '.repeat(14)}

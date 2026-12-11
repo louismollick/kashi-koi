@@ -29,6 +29,7 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useFonts } from 'expo-font';
 import { colors, fontFiles } from '@/constants/theme';
+import { BootScreen } from '@/components/BootScreen';
 import { fetchUpdate } from '@/updates';
 
 // Install the platform pieces core calls through: library database, secret storage, translator, downloads.
@@ -136,7 +137,8 @@ export default function RootLayout() {
       void pauseTranslations();
     };
   }, [session]);
-  if (!ready || (!fontsLoaded && !fontError) || (session && transportReady !== session)) return null;
+  // The logo and spinner, never a blank screen, until the saved state, fonts and audio are ready.
+  if (!ready || (!fontsLoaded && !fontError) || (session && transportReady !== session)) return <BootScreen />;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={navigationTheme}>

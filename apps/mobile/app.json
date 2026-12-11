@@ -15,7 +15,8 @@
       "expo-sqlite",
       "./modules/kashi-downloads/plugin",
       "expo-secure-store",
-      ["expo-build-properties", { "ios": { "deploymentTarget": "26.0" } }]
+      ["expo-build-properties", { "ios": { "deploymentTarget": "26.0" } }],
+      ["expo-splash-screen", { "backgroundColor": "#000000", "image": "./assets/kashikoi-logo.png", "imageWidth": 240 }]
     ],
     "experiments": { "typedRoutes": true },
     "updates": { "checkAutomatically": "NEVER" }

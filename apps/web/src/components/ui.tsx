@@ -286,3 +286,99 @@ export function SectionHeader({ title }: { title: string }) {
     </Label>
   );
 }
+
+/**
+ * Small rectangular pixel button with a Jersey label: the Library's type filter, "All genres". `on` fills it coral.
+ */
+export function PixelButton({
+  children,
+  on = false,
+  onPress,
+  label,
+  size = 17,
+  grow,
+  className,
+}: {
+  children: ReactNode;
+  on?: boolean;
+  onPress: () => void;
+  label?: string;
+  size?: number;
+  /** Share a row's width in this proportion, with the label centered. */
+  grow?: number;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={on}
+      onClick={onPress}
+      style={grow ? { flex: `${grow} 1 0` } : undefined}
+      className={cn('block shrink-0 transition-[filter] active:opacity-70 hover:brightness-125', className)}
+    >
+      <PixelFrame
+        fill={on ? colors.coral : colors.panel}
+        border={on ? colors.coralBorder : colors.track}
+        steps={2}
+        contentClassName={cn('flex items-center px-[9px] py-2', !!grow && 'justify-center')}
+      >
+        <Label pixel className="whitespace-nowrap" style={{ fontSize: size, color: on ? colors.text : '#dfe0ee' }}>
+          {children}
+        </Label>
+      </PixelFrame>
+    </button>
+  );
+}
+
+/**
+ * A plain text dropdown ("Recents ▾"): the label and a chevron over an invisible native select, so phones get their
+ * own picker. `active` shows the label in coral, for a filter that narrows the list.
+ */
+export function Dropdown<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+  active = false,
+}: {
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (value: T) => void;
+  label: string;
+  active?: boolean;
+}) {
+  const color = active ? colors.coral : colors.text;
+  return (
+    <span className="relative flex shrink-0 items-center gap-0.5 transition-[filter] hover:brightness-125">
+      <Label pixel className="text-[19px]" style={{ color }}>
+        {options.find((option) => option.value === value)?.label}
+      </Label>
+      <Icon name="down" size={16} color={active ? colors.coral : colors.dim} />
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value as T)}
+        className="absolute inset-0 cursor-pointer opacity-0"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
+/** Home's section title with its "More ▶" link on the right. */
+export function Shelf({ title, more }: { title: string; more?: ReactNode }) {
+  return (
+    <div className="flex items-center pt-[14px] pb-[9px]">
+      <Label pixel className="text-[26px]">
+        {title}
+      </Label>
+      <span className="ml-auto">{more}</span>
+    </div>
+  );
+}

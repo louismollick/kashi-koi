@@ -20,6 +20,13 @@ import {
 import type { Library, LyricsResult } from '../store/libraryStore';
 import type { LyricsStatus, Playlist, Song, SongLyrics } from '../types/domain';
 
+/** Every genre a song is tagged with, from OpenSubsonic `genres` or the single `genre` field. */
+function songGenres(song: ServerSong) {
+  const names = song.genres?.length ? song.genres.map((genre) => genre.name) : song.genre ? [song.genre] : [];
+  const genres = [...new Set(names.map((name) => name.trim()).filter(Boolean))];
+  return genres.length ? genres : undefined;
+}
+
 let running: Promise<void> | null = null;
 let generation = 0;
 export async function cancelSync() {
@@ -133,6 +140,8 @@ export function syncLibrary(
       coverArt: song.coverArt,
       suffix: song.suffix,
       played: song.played ? Date.parse(song.played) || undefined : undefined,
+      playCount: song.playCount || undefined,
+      genres: songGenres(song),
       created: song.created ? Date.parse(song.created) || undefined : undefined,
       lyricsStatus: 'unchecked',
     }));

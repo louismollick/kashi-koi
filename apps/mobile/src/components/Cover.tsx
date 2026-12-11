@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import Svg, { Path } from 'react-native-svg';
 import { stepped, tint } from '@kashi-koi/design/shape';
+import { colors } from '@/constants/theme';
 import { Icon } from './Icon';
 import { paletteFor } from '@kashi-koi/core/data/palette';
 import { sessionStore } from '@kashi-koi/core/navidrome/session';
@@ -77,13 +78,18 @@ function Artwork({ uri }: { uri: string }) {
   );
 }
 
-/** Downloaded art first, then cached server art, over a faint fish while absent or loading. */
+/**
+ * Downloaded art first, then cached server art, over a faint fish while absent or loading. `koi` badges a perfect run
+ * in the bottom-right corner.
+ */
 export const Cover = memo(function Cover({
   song,
   size = 44,
+  koi = false,
 }: {
   song: { id: string; coverArt?: string };
   size?: number;
+  koi?: boolean;
 }) {
   const palette = paletteFor(song.id),
     coverArt = song.coverArt;
@@ -116,6 +122,20 @@ export const Cover = memo(function Cover({
           strokeWidth={2}
         />
       </Svg>
+      {koi && (
+        <View
+          style={{
+            position: 'absolute',
+            right: 2,
+            bottom: 2,
+            backgroundColor: colors.bg,
+            paddingHorizontal: 3,
+            paddingVertical: 2,
+          }}
+        >
+          <Icon name="koi" size={14} color={colors.combo} accessibilityLabel="Perfect run" />
+        </View>
+      )}
     </View>
   );
 });

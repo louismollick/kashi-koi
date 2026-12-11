@@ -44,7 +44,7 @@ export function DueBadge({ count, className }: { count: number; className?: stri
 export function TabBar() {
   const count = useDueCount();
   return (
-    <nav aria-label="Main" className="shrink-0 bg-bg pb-[max(calc(env(safe-area-inset-bottom)-6px),10px)]">
+    <nav aria-label="Main" className="shrink-0 bg-bg pb-[max(calc(env(safe-area-inset-bottom)-4px),10px)]">
       <MiniPlayer />
       <div className="flex pt-1.5">
         {tabs.map((tab) => (

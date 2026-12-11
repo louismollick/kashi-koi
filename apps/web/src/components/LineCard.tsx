@@ -4,9 +4,9 @@ import { RubyLine } from './RubyLine';
 
 /**
  * The quiz sentence: every line, left-aligned so a clause split across lines reads as one thought. `current`
- * brightens the line being sung (-1 brightens all). Readings come from the lines' own segments.
+ * brightens the line being sung (-1 brightens all); `size` is the text size. Readings come from the lines' own segments.
  */
-export function SentenceLines({ lines, current = -1 }: { lines: Line[]; current?: number }) {
+export function SentenceLines({ lines, current = -1, size = 22 }: { lines: Line[]; current?: number; size?: number }) {
   return (
     <div className="flex flex-col gap-1">
       {lines.map((line, index) => (
@@ -15,7 +15,7 @@ export function SentenceLines({ lines, current = -1 }: { lines: Line[]; current?
           // biome-ignore lint/suspicious/noArrayIndexKey: positional list
           key={index}
           compact
-          size={22}
+          size={size}
           line={line}
           color={current < 0 || index === current ? colors.text : colors.muted}
         />

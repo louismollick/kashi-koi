@@ -11,6 +11,7 @@ import { colors } from '@/constants/theme';
 import { PixelSpinner } from '@/components/PixelSpinner';
 import {
   currentSentence,
+  getAlbum,
   getLineText,
   getLyrics,
   hasTranslations,
@@ -20,20 +21,21 @@ import {
 } from '@kashi-koi/core/store/libraryStore';
 import { appStore } from '@kashi-koi/core/store/appStore';
 import { settingsStore } from '@kashi-koi/core/store/settingsStore';
-import { ScreenHeader } from '@/components/Header';
 import { SpeedButton } from '@/components/SpeedButton';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Cover } from '@/components/Cover';
+import { PlayerTransport } from '@/components/PlayerTransport';
 import { PixelFrame } from '@/components/PixelFrame';
 import { CenteredList, LyricRow } from '@/components/Lyrics';
 import { QuizColumn } from '@/components/QuizLayout';
-import { PlayerBar } from '@/components/PlayerBar';
 import { SongIntro } from '@/components/SongIntro';
-import { Koi } from '@/components/Fog';
+import { FogStrip, Koi, useSongFog } from '@/components/Fog';
 import { songMenu } from '@/routes';
 import type { Line } from '@kashi-koi/core/types/domain';
-import { Button, IconButton, Label, PixelToggle, styles } from '@/components/ui';
+import { Button, IconButton, Label, PixelButton, styles } from '@/components/ui';
 
-// Listen-mode toasts float just above REVIEW LATER.
-const floating = { position: 'absolute', left: 16, right: 16, bottom: '100%' } as const;
+// Listen-mode toasts float just above Review later.
+const floating = { position: 'absolute', left: 14, right: 14, bottom: '100%', marginBottom: 8 } as const;
 
 /** Confirms a lost mark or a quiz miss going onto the review list, with a short window to undo it. */
 function AddedToast({ style }: { style?: ViewStyle }) {
@@ -46,7 +48,7 @@ function AddedToast({ style }: { style?: ViewStyle }) {
         onPress={() => appStore.getState().undoLostMark()}
       >
         <Label pixel style={{ fontSize: 18, color: colors.cream }}>
-          UNDO
+          Undo
         </Label>
       </Button>
     </PixelFrame>
@@ -134,7 +136,7 @@ const ListenRow = memo(function ListenRow({
   );
 });
 
-/** CONTINUE that jumps to timeline line `index`, with a bar along its bottom draining as the song reaches it. */
+/** Continue that jumps to timeline line `index`, with a bar along its bottom draining as the song reaches it. */
 function SkipAhead({ songId, index }: { songId: string; index: number }) {
   const targetMs = getLyrics(songId).timeline[index]?.startMs ?? 0;
   const position = appStore((state) => state.positionMs);
@@ -153,8 +155,8 @@ function SkipAhead({ songId, index }: { songId: string; index: number }) {
       border={colors.coralBorder}
       onPress={() => appStore.getState().jumpToLine(index)}
     >
-      <Label pixel style={{ fontSize: 23, letterSpacing: 0.5 }}>
-        CONTINUE
+      <Label pixel style={{ fontSize: 22 }}>
+        Continue
       </Label>
       <View
         pointerEvents="none"
@@ -166,9 +168,45 @@ function SkipAhead({ songId, index }: { songId: string; index: number }) {
   );
 }
 
-/** ListenMode and QuizMode share one sheet: header toggles, lyrics or quiz column, and the PlayerBar. */
+/**
+ * The song's fog map across the player, then "38% clear" and the combo: this run's live combo in gold while quizzing,
+ * its best so far otherwise. While quizzing, `count` ("3 of 12") sits between them. Nothing for a song the quiz can't
+ * ask about.
+ */
+function FogHeader({ songId, count }: { songId: string; count?: string }) {
+  const { tiles, percent } = useSongFog(songId);
+  const quizToggle = appStore((state) => state.quizToggle);
+  const combo = appStore((state) => (state.quizToggle ? state.run.combo : state.run.bestCombo));
+  if (!tiles.length) return null;
+  return (
+    <View>
+      <FogStrip tiles={tiles} />
+      <View style={[styles.row, { marginTop: 7 }]}>
+        <Label pixel style={{ fontSize: 18, color: percent === 100 ? colors.green : colors.muted }}>
+          {percent}% clear
+        </Label>
+        {count && (
+          <Label pixel style={{ fontSize: 18, color: colors.dim }}>
+            · {count}
+          </Label>
+        )}
+        {(quizToggle || combo > 0) && (
+          <Label pixel style={{ marginLeft: 'auto', fontSize: 18, color: quizToggle ? colors.combo : colors.muted }}>
+            {quizToggle ? `Combo ${combo}` : `Best combo ${combo}`}
+          </Label>
+        )}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * The player sheet: header (close, the song, speed, menu), the fog map, lyrics or the quiz, then the transport with
+ * the quiz switch. Listen and quiz mode share it.
+ */
 export default function PlayerScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const songId = appStore((state) => state.songId);
   const song = libraryStore((state) => (songId ? state.bySong[songId] : undefined));
   const lineIndex = appStore((state) => state.lineIndex);
@@ -235,39 +273,50 @@ export default function PlayerScreen() {
 
   if (!song)
     return (
-      <View style={styles.page}>
-        <ScreenHeader sheet />
-        <Label muted style={{ padding: 16 }}>
-          No song playing
-        </Label>
+      <View style={[styles.page, { paddingTop: insets.top }]}>
+        <View style={{ paddingHorizontal: 14 }}>
+          <IconButton plain name="down" size={36} iconScale={0.72} label="Close" onPress={() => router.back()} />
+        </View>
+        <Label style={{ padding: 16, color: colors.dim }}>No song playing</Label>
       </View>
     );
   return (
-    <View style={styles.page}>
-      <ScreenHeader
-        sheet
-        title={
-          // Just the count: the speed, QUIZ and menu controls leave no room for "Sentence".
-          quizToggle && occurrence ? `${sentences.indexOf(occurrence) + 1} of ${sentences.length}` : undefined
-        }
-        right={
-          <View style={[styles.row, { gap: 14 }]}>
-            <SpeedButton />
-            <View style={[styles.row, { gap: 6 }]}>
-              <Label pixel style={{ fontSize: 18, letterSpacing: 1 }}>
-                QUIZ
-              </Label>
-              <PixelToggle
-                disabled={!hasTranslations(songId)}
-                label="Quiz toggle"
-                on={quizToggle}
-                onPress={() => appStore.getState().setQuizToggle(!quizToggle)}
-              />
-            </View>
-            <IconButton name="more" label="Song menu" onPress={() => router.push(songMenu(song.id))} />
+    <View style={[styles.page, { paddingTop: insets.top }]}>
+      <View style={[styles.row, { paddingHorizontal: 14, paddingTop: 2, paddingBottom: 12 }]}>
+        <IconButton plain name="down" size={36} iconScale={0.72} label="Close" onPress={() => router.back()} />
+        {/* The song opens the full player: Up next and autoplay. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Up next after ${song.title}`}
+          onPress={() => router.push('/full-player')}
+          style={({ pressed }) => [styles.row, { flex: 1, minWidth: 0, opacity: pressed ? 0.7 : 1 }]}
+        >
+          <Cover song={getAlbum(song.albumId) ?? song} size={44} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Label numberOfLines={1} style={{ fontSize: 17, lineHeight: 22 }}>
+              {song.title}
+            </Label>
+            <Label numberOfLines={1} style={{ fontSize: 13, lineHeight: 18, color: colors.dim }}>
+              {song.artist}
+            </Label>
           </View>
-        }
-      />
+        </Pressable>
+        <SpeedButton />
+        <IconButton
+          plain
+          name="more"
+          size={36}
+          iconScale={0.62}
+          label="Song menu"
+          onPress={() => router.push(songMenu(song.id))}
+        />
+      </View>
+      <View style={{ paddingHorizontal: 14, paddingBottom: 8 }}>
+        <FogHeader
+          songId={song.id}
+          count={quizToggle && occurrence ? `${sentences.indexOf(occurrence) + 1} of ${sentences.length}` : undefined}
+        />
+      </View>
       {request ? (
         <Pressable
           accessibilityRole="button"
@@ -317,6 +366,7 @@ export default function PlayerScreen() {
           onContinue={answerWait ? () => appStore.getState().continueAfterAnswer() : undefined}
           toast={showToast ? <AddedToast /> : runEnd && !beforeLyrics ? <RunEndToast /> : undefined}
           skip={skipTo === undefined ? undefined : <SkipAhead key={skipTo} songId={song.id} index={skipTo} />}
+          plain
         />
       ) : !lines.length ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 }}>
@@ -333,22 +383,24 @@ export default function PlayerScreen() {
               {lines.map((line, index) => {
                 const sentence = sentenceAt[index];
                 // iOS translations stay on each line; analyzed translations follow the whole sentence.
-                const translation = !showTranslations
-                  ? undefined
-                  : !useAnalysis
-                    ? line.translation
-                    : sentence
-                      ? sentence.end === index
-                        ? lyrics?.sentences.find((item) => item.id === sentence.sentenceId)?.translation
-                        : undefined
-                      : (timeline[index]?.translation ?? line.translation);
+                const isCurrent = useAnalysis && sentence && occurrence ? sentence === occurrence : index === lineIndex;
+                const translation =
+                  !showTranslations || !isCurrent
+                    ? undefined
+                    : !useAnalysis
+                      ? line.translation
+                      : sentence
+                        ? sentence.end === index
+                          ? lyrics?.sentences.find((item) => item.id === sentence.sentenceId)?.translation
+                          : undefined
+                        : (timeline[index]?.translation ?? line.translation);
                 return (
                   <ListenRow
                     key={`${index}:${line.id}`}
                     line={line}
                     index={index}
                     songId={song.id}
-                    current={useAnalysis && sentence && occurrence ? sentence === occurrence : index === lineIndex}
+                    current={isCurrent}
                     furigana={showTranslations}
                     translation={translation}
                     marked={!!sentence && reviewed.has(sentence.sentenceId)}
@@ -358,39 +410,31 @@ export default function PlayerScreen() {
               })}
             </CenteredList>
           </View>
-          <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 28 }}>
+          <View style={[styles.row, { gap: 8, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 12 }]}>
             {showToast ? <AddedToast style={floating} /> : <RunEndToast style={floating} />}
-            <View style={styles.row}>
-              {explainable && sentenceId && (
-                <Button
-                  label="Explain this sentence"
-                  contentStyle={{ paddingVertical: 14, paddingHorizontal: 16 }}
-                  onPress={() => explain(sentenceId)}
-                >
-                  <Label pixel style={{ fontSize: 21, lineHeight: 29, letterSpacing: 0.5 }}>
-                    EXPLAIN
-                  </Label>
-                </Button>
-              )}
-              <Button
-                disabled={!canAdd}
+            {explainable && sentenceId && (
+              <PixelButton size={22} grow={1} label="Explain this sentence" onPress={() => explain(sentenceId)}>
+                Explain
+              </PixelButton>
+            )}
+            {(canAdd || inReview) && (
+              <PixelButton
+                size={22}
+                grow={2}
+                on={canAdd}
                 label={inReview ? 'In review' : 'Review this sentence later'}
-                fill={colors.coral}
-                border={colors.coralBorder}
-                style={{ flex: 1 }}
-                contentStyle={{ paddingVertical: 14 }}
-                onPress={() => appStore.getState().addLostMark()}
+                onPress={() => {
+                  if (canAdd) appStore.getState().addLostMark();
+                }}
               >
-                <Label pixel style={{ fontSize: 29, letterSpacing: 0.5 }}>
-                  {inReview ? 'IN REVIEW' : 'REVIEW LATER'}
-                </Label>
-              </Button>
-            </View>
+                {inReview ? 'In review' : 'Review later'}
+              </PixelButton>
+            )}
           </View>
         </>
       )}
       {playbackError && <Label style={{ color: colors.red, paddingHorizontal: 16 }}>{playbackError}</Label>}
-      <PlayerBar />
+      <PlayerTransport song={song} />
     </View>
   );
 }

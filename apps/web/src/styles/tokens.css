@@ -12,6 +12,8 @@
   --color-maroon: #4a3441;
   --color-green-deep: #1c6747;
   --color-green: #55ee9c;
+  --color-green-half: #2e8f5f;
+  --color-fog-tile: #2c2d45;
   --color-red: #f95362;
   --color-track: #3e3d5b;
   --color-cream: #fbf8c6;
@@ -20,8 +22,10 @@
   --color-night: #0d0f22;
   --color-text: #ffffff;
   --color-muted: #9a9cb8;
+  --color-dim: #7d7f9c;
+  --color-line: #23243a;
   --color-lavender: #b4a6e6;
   --color-scrim: #090a1699;
-  --font-body: 'M PLUS Rounded 1c', sans-serif;
+  --font-body: 'DotGothic16', sans-serif;
   --font-pixel: 'Jersey 15', monospace;
 }

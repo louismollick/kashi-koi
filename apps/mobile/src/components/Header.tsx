@@ -29,7 +29,7 @@ export function Header() {
             onPress={() => router.push('/settings')}
             style={{ marginLeft: 'auto', marginRight: 4 }}
           >
-            <Tag fill={colors.slate}>OFFLINE</Tag>
+            <Tag fill={colors.slate}>Offline</Tag>
           </Pressable>
         )}
         <IconButton

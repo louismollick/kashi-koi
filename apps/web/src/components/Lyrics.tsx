@@ -6,9 +6,9 @@ import { RubyLine } from './RubyLine';
 import { Label } from './ui';
 
 /**
- * Plain lyric for listen mode: white when current, gray otherwise. `marked` adds the in-review dot in the left
- * gutter. `translation` renders below the line when given, so callers decide whether a translation belongs to this
- * line or to the sentence it ends. Memoized: it re-renders only when one of its props changes, so pass primitives and
+ * Plain lyric for listen mode: big and white when current, small and dim otherwise. `marked` adds the in-review dot
+ * in the left gutter. `translation` renders below the line when given (unless it only repeats the line, like a
+ * "♪" intro), so callers decide whether a translation belongs to this line or to the sentence it ends. Memoized: it re-renders only when one of its props changes, so pass primitives and
  * stable objects.
  */
 export const LyricRow = memo(function LyricRow({
@@ -24,21 +24,26 @@ export const LyricRow = memo(function LyricRow({
   translation?: string;
   marked?: boolean;
 }) {
-  const color = current ? colors.text : colors.muted;
+  const color = current ? colors.text : '#4a4c68',
+    size = current ? 30 : 19;
   return (
     <span className="relative block">
       {marked && (
-        <span aria-hidden className="absolute -left-[11px] size-1.5 bg-coral" style={{ top: furigana ? 21 : 10 }} />
+        <span
+          aria-hidden
+          className="absolute -left-[11px] size-1.5 bg-coral"
+          style={{ top: (furigana ? 12 : 0) + size * 0.55 }}
+        />
       )}
       {furigana ? (
-        <RubyLine line={line} compact color={color} />
+        <RubyLine line={line} compact size={size} color={color} />
       ) : (
-        <Label className="block text-xl leading-[26px]" style={{ color }}>
+        <Label className="block" style={{ color, fontSize: size, lineHeight: 1.4 }}>
           {getLineText(line)}
         </Label>
       )}
-      {translation && (
-        <Label className="mt-1 block" style={{ color }}>
+      {translation && translation !== getLineText(line) && (
+        <Label className="mt-1 block text-sm leading-[19px]" style={{ color: colors.lavender }}>
           {translation}
         </Label>
       )}

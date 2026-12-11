@@ -1,5 +1,5 @@
 import { getAlbum } from '@kashi-koi/core/store/libraryStore';
-import { appStore } from '@kashi-koi/core/store/appStore';
+import { appStore, type RecentSource } from '@kashi-koi/core/store/appStore';
 import { settingsStore } from '@kashi-koi/core/store/settingsStore';
 import type { Song } from '@kashi-koi/core/types/domain';
 import { colors } from '@kashi-koi/design/tokens';
@@ -8,16 +8,17 @@ import { useOpenPlayer } from '@/hooks/useOpenPlayer';
 import { useLongPress } from '@/hooks/useLongPress';
 import { openMenuAtPointer, openMenuFrom } from '@/lib/songMenu';
 import { Cover } from './Cover';
-import { FogBadge } from './Fog';
+import { FogProgress } from './Fog';
 import { Icon } from './Icon';
 import { Label } from './ui';
 
 /** Row height, so virtualized lists can place rows without measuring them. */
-export const songRowHeight = 64;
+export const songRowHeight = 54;
 
 /**
- * A song in the Library, an album's numbered list or Up next. Clicking plays it with `queue` (stable ids, default
- * just this song) as the queue, unless `onPress` overrides it. `accessory` sits after the duration, like Up next's
+ * A song in the Library, Home, an album's numbered list or Up next: cover (or track number), title, `subtitle`
+ * (default the artist) and its percentage over its fog strip. Clicking plays it with `queue` (stable ids, default
+ * just this song) as the queue, unless `onPress` overrides it; `from` is what the Library's Recents records. `accessory` sits at the right edge, like Up next's
  * drag handle. Right-click, a long press or the hover "more" button (desktop) opens the song menu; Up next rows pass
  * `menuPosition` (their place in Up next) so it can offer removal.
  */
@@ -29,6 +30,8 @@ export const SongRow = memo(function SongRow({
   onPress,
   accessory,
   menuPosition,
+  subtitle,
+  from,
 }: {
   song: Song;
   number?: number;
@@ -38,36 +41,38 @@ export const SongRow = memo(function SongRow({
   onPress?: () => void;
   accessory?: ReactNode;
   menuPosition?: number;
+  subtitle?: string;
+  from?: RecentSource;
 }) {
   const openPlayer = useOpenPlayer();
   const target = { kind: 'song', id: song.id, position: menuPosition } as const;
   const longPress = useLongPress((element) => openMenuFrom(element, target));
   const hideUnsynced = settingsStore((state) => state.hideSongsWithoutSyncedLyrics);
-  const duration = `${Math.floor(song.duration / 60)}:${String(Math.floor(song.duration) % 60).padStart(2, '0')}`;
+  const perfect = appStore((state) => !!state.perfectRuns[song.id]);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: right-click menu; the keyboard path is the "more" button
     <div
-      className="group relative border-b border-track"
+      className="group relative"
       style={{ height: songRowHeight }}
       onContextMenu={(event) => openMenuAtPointer(event, target)}
     >
       <button
         type="button"
         aria-label={`Play ${song.title}${song.lyricsStatus === 'synced' ? '' : ', no lyrics'}`}
-        onClick={onPress ?? (() => openPlayer(() => appStore.getState().startSong(song.id, queue, queueIndex)))}
+        onClick={onPress ?? (() => openPlayer(() => appStore.getState().startSong(song.id, queue, queueIndex, from)))}
         {...longPress}
-        className={`flex h-full w-full items-center gap-[10px] py-2 text-left [-webkit-touch-callout:none] transition-[filter] select-none active:opacity-70 hover:brightness-125 ${accessory ? 'pr-8' : ''}`}
+        className={`flex h-full w-full items-center gap-[10px] text-left [-webkit-touch-callout:none] transition-[filter] select-none active:opacity-70 hover:brightness-125 ${accessory ? 'pr-8' : ''}`}
       >
         {number === undefined ? (
-          <Cover song={getAlbum(song.albumId) ?? song} size={46} />
+          <Cover song={getAlbum(song.albumId) ?? song} size={40} koi={perfect} />
         ) : (
-          <Label muted className="w-[26px] shrink-0 text-center text-sm">
+          <Label pixel className="w-[26px] shrink-0 text-center text-[18px]" style={{ color: colors.dim }}>
             {number}
           </Label>
         )}
         <span className="block min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
-            <Label lines={1} className="shrink text-base font-bold">
+            <Label lines={1} className="shrink text-[15px] leading-[19px]">
               {song.title}
             </Label>
             {!hideUnsynced && song.lyricsStatus !== 'synced' && (
@@ -75,22 +80,17 @@ export const SongRow = memo(function SongRow({
             )}
           </span>
           {number === undefined && (
-            <Label muted lines={1} className="text-[13px]">
-              {song.artist}
+            <Label lines={1} className="text-xs leading-4" style={{ color: colors.dim }}>
+              {subtitle ?? song.artist}
             </Label>
           )}
         </span>
-        <span className="flex shrink-0 flex-col items-end gap-0.5">
-          <Label muted className="text-[13px] tabular-nums">
-            {duration}
-          </Label>
-          <FogBadge songId={song.id} compact />
-        </span>
+        <FogProgress songId={song.id} />
       </button>
       {/* Beside the button, not inside it: an accessory is a control of its own (Up next's drag handle). */}
       {accessory && <div className="absolute top-1/2 right-0 -translate-y-1/2">{accessory}</div>}
       {!accessory && (
-        // Desktop only: hovering the row (or tabbing to it) swaps the duration for the menu button.
+        // Desktop only: hovering the row (or tabbing to it) covers its progress with the menu button.
         <button
           type="button"
           aria-label={`Menu for ${song.title}`}

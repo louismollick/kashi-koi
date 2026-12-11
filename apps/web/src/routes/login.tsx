@@ -19,7 +19,7 @@ export const Route = createFileRoute('/login')({
 });
 
 const fields = [
-  { name: 'url', label: 'Server URL', type: 'url', autoComplete: 'url', inputMode: 'url' },
+  { name: 'url', label: 'Server URL', type: 'text', autoComplete: 'url', inputMode: 'url' },
   { name: 'username', label: 'Username', type: 'text', autoComplete: 'username', inputMode: 'text' },
   { name: 'password', label: 'Password', type: 'password', autoComplete: 'current-password', inputMode: 'text' },
 ] as const;

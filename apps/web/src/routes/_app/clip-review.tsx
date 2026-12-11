@@ -72,7 +72,7 @@ function ClipReviewScreen() {
           // She lands a koi when at least one clip was right.
           pose={hits > 0 ? 'catch' : 'play'}
           overlay={overlay}
-          tag={results.length ? <Tag>REVIEW DONE</Tag> : undefined}
+          tag={results.length ? <Tag>Review done</Tag> : undefined}
           dialog={
             results.length ? (
               <RunResult perfect={perfect} score={`${hits} of ${results.length} right`} />
@@ -83,7 +83,7 @@ function ClipReviewScreen() {
         >
           <Button label="Back to review" onPress={back} className="w-full">
             <Label pixel className="text-[23px]">
-              BACK TO REVIEW
+              Back to review
             </Label>
           </Button>
         </DockScene>
@@ -101,7 +101,6 @@ function ClipReviewScreen() {
         overlay={overlay}
         count={desktop ? `${clip.index + 1} OF ${clip.ids.length}` : undefined}
         lines={current?.lines}
-        isNew={item.kind === 'new'}
         choices={clip.choices[item.sentenceId] ?? []}
         selected={answer?.choice ?? null}
         nice={answer?.correct === true}
@@ -109,7 +108,7 @@ function ClipReviewScreen() {
         onAnswer={(choice) => appStore.getState().answerClip(choice)}
         onExplain={canExplain(song.id) ? () => openBreakdown(song.id, item.sentenceId) : undefined}
         onContinue={() => appStore.getState().nextClip()}
-        continueLabel="NEXT"
+        continueLabel="Next"
       />
       {!desktop && <PlayerBar clipReview />}
     </div>

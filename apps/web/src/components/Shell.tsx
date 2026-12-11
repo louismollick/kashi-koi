@@ -4,8 +4,8 @@ import { useShortcuts } from '@/hooks/useShortcuts';
 import { closePanel, panelStore } from '@/lib/panels';
 import { BreakdownView } from './BreakdownView';
 import { EditLineView } from './EditLineView';
-import { NowPlayingBar } from './NowPlayingBar';
 import { PlayerPane } from './PlayerPane';
+import { PaneTransport } from './PlayerTransport';
 import { ReviewScreen } from './ReviewScreen';
 import { SongMenuHost } from './SongMenu';
 import { TabBar } from './TabBar';
@@ -30,9 +30,9 @@ function PanelOverlay() {
 
 /**
  * The signed-in app frame. Phone: the screen, then the mini player and tab bar, like the iOS tabs. Desktop (1024px
- * and up): the browse column under its top bar, the harbor pane beside it (the one home of the harbor and the
- * mascot: lyrics, the quiz and clip review) and the now playing bar across the bottom. Clip review takes the pane
- * and leaves the review list in the browse column.
+ * and up): the top bar across the window, the browse column under it and the harbor pane beside it (the one home of
+ * the harbor and the mascot: lyrics, the quiz and clip review) with the transport along its bottom. Clip review takes
+ * the pane and leaves the review list in the browse column.
  */
 export function Shell() {
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -41,16 +41,16 @@ export function Shell() {
   if (desktop) {
     const clipReview = pathname === '/clip-review';
     return (
-      <div className="grid h-dvh grid-cols-[minmax(0,1fr)_clamp(380px,36vw,560px)] grid-rows-[minmax(0,1fr)_auto] bg-bg">
-        <main className="flex min-h-0 min-w-0 flex-col">
-          <TopBar />
-          {clipReview ? <ReviewScreen /> : <Outlet />}
-        </main>
-        <aside aria-label="Player" className="relative flex min-h-0 flex-col overflow-hidden border-l border-slate">
-          {clipReview ? <Outlet /> : <PlayerPane />}
-          <PanelOverlay />
+      <div className="grid h-dvh grid-cols-[minmax(0,1fr)_clamp(420px,45vw,760px)] grid-rows-[auto_minmax(0,1fr)] bg-bg">
+        <TopBar />
+        <main className="flex min-h-0 min-w-0 flex-col">{clipReview ? <ReviewScreen /> : <Outlet />}</main>
+        <aside aria-label="Player" className="relative flex min-h-0 flex-col overflow-hidden border-l-2 border-line">
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            {clipReview ? <Outlet /> : <PlayerPane />}
+            <PanelOverlay />
+          </div>
+          <PaneTransport />
         </aside>
-        <NowPlayingBar />
         <SongMenuHost />
       </div>
     );

@@ -4,6 +4,7 @@ import { mediaUrl, type Session } from '@kashi-koi/core/navidrome/subsonic';
 import { settingsStore } from '@kashi-koi/core/store/settingsStore';
 import { steppedPolygon, tint } from '@kashi-koi/design/shape';
 import { memo, useEffect, useState } from 'react';
+import { colors } from '@kashi-koi/design/tokens';
 import { Icon } from './Icon';
 
 /**
@@ -43,14 +44,17 @@ function Artwork({ uri }: { uri: string }) {
 
 /**
  * Cover art over a faint fish while absent or loading, in a frame tinted by the song's generated palette. Pass an
- * album, playlist or artist, or any object with an id and an optional `coverArt`.
+ * album, playlist or artist, or any object with an id and an optional `coverArt`. `koi` badges a perfect run in the
+ * bottom-right corner.
  */
 export const Cover = memo(function Cover({
   song,
   size = 44,
+  koi = false,
 }: {
   song: { id: string; coverArt?: string };
   size?: number;
+  koi?: boolean;
 }) {
   const palette = paletteFor(song.id),
     coverArt = song.coverArt;
@@ -70,6 +74,14 @@ export const Cover = memo(function Cover({
         <Icon name="fish" size={Math.round(size * 0.4)} color={tint(palette.color, 0.18)} />
         {uri && <Artwork key={uri} uri={uri} />}
       </span>
+      {koi && (
+        <span
+          className="absolute right-0.5 bottom-0.5 flex px-[3px] py-0.5"
+          style={{ background: colors.bg, clipPath: steppedPolygon(2, 2) }}
+        >
+          <Icon name="koi" size={14} color={colors.combo} label="Perfect run" />
+        </span>
+      )}
     </span>
   );
 });

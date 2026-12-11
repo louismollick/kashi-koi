@@ -21,6 +21,11 @@ export type ServerSong = {
   suffix?: string;
   coverArt?: string;
   played?: string;
+  /** Plays this user scrobbled, from every client. */
+  playCount?: number;
+  /** Single genre tag; OpenSubsonic servers also send every genre in `genres`. */
+  genre?: string;
+  genres?: { name: string }[];
   /** ISO 8601. Navidrome sends its "recently added" time; see `Song.created`. */
   created?: string;
 };

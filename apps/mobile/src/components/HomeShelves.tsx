@@ -1,0 +1,112 @@
+import { useHomeShelves } from '@kashi-koi/core/data/libraryBrowse';
+import { appStore } from '@kashi-koi/core/store/appStore';
+import { getAlbum, libraryStore } from '@kashi-koi/core/store/libraryStore';
+import type { Song } from '@kashi-koi/core/types/domain';
+import { useRouter } from 'expo-router';
+import { Pressable, View } from 'react-native';
+import { colors } from '@/constants/theme';
+import { songMenu } from '@/routes';
+import { Cover } from './Cover';
+import { Percent, useSongFog } from './Fog';
+import { PixelSpinner } from './PixelSpinner';
+import { SongRow } from './SongRow';
+import { Label, Shelf, styles } from './ui';
+
+/** "More ▶": opens the Library sorted the way the shelf is. U+FE0E keeps iOS from drawing the arrow as an emoji. */
+function More({ sort }: { sort: 'added' | 'played' }) {
+  const router = useRouter();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel="More"
+      hitSlop={10}
+      onPress={() => router.navigate({ pathname: '/library', params: { kind: 'songs', sort, at: String(Date.now()) } })}
+      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+    >
+      <Label pixel style={{ fontSize: 18, color: colors.dim }}>
+        More {'\u25B6\uFE0E'}
+      </Label>
+    </Pressable>
+  );
+}
+
+/** One Recently added song: a 46-point cover, title and artist, and its percentage once the quiz has cleared some. */
+function QuickTile({ song, queue }: { song: Song; queue: string[] }) {
+  const router = useRouter();
+  const { percent } = useSongFog(song.id);
+  const perfect = appStore((state) => !!state.perfectRuns[song.id]);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Play ${song.title}`}
+      onPress={() => {
+        router.push('/player');
+        appStore.getState().startSong(song.id, queue);
+      }}
+      onLongPress={() => router.push(songMenu(song.id))}
+      style={({ pressed }) => [styles.row, { flex: 1, minWidth: 0, height: 46, gap: 8, opacity: pressed ? 0.7 : 1 }]}
+    >
+      <Cover song={getAlbum(song.albumId) ?? song} size={46} koi={perfect} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Label numberOfLines={1} style={{ fontSize: 14, lineHeight: 18 }}>
+          {song.title}
+        </Label>
+        <Label numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, color: colors.dim }}>
+          {song.artist}
+        </Label>
+      </View>
+      {percent > 0 && <Percent percent={percent} size={16} />}
+    </Pressable>
+  );
+}
+
+/**
+ * Home's shelves: Recently added as a two-column grid of six quick tiles, then the five most played songs that aren't
+ * perfect yet. While the first sync runs, the progress line sits on top and the shelves fill in as songs arrive.
+ */
+export function HomeShelves() {
+  const { recentlyAdded, playedNotPerfect } = useHomeShelves({ added: 6, played: 5 });
+  const progress = libraryStore((state) => state.progress),
+    empty = libraryStore((state) => state.songs.length === 0);
+  const recentIds = recentlyAdded.map((song) => song.id),
+    playedIds = playedNotPerfect.map((song) => song.id);
+  const pairs = Array.from({ length: Math.ceil(recentlyAdded.length / 2) }, (_, row) =>
+    recentlyAdded.slice(row * 2, row * 2 + 2),
+  );
+  return (
+    <View style={{ paddingHorizontal: 14, paddingBottom: 16 }}>
+      {progress && (
+        <View style={[styles.row, { gap: 8, paddingTop: 10 }]}>
+          {empty && <PixelSpinner />}
+          <Label style={{ fontSize: 14, color: colors.dim }}>
+            {progress.kind === 'sync' ? 'Syncing library' : 'Checking lyrics'}… {progress.completed.toLocaleString()} /{' '}
+            {progress.total.toLocaleString()}
+          </Label>
+        </View>
+      )}
+      {recentlyAdded.length > 0 && (
+        <>
+          <Shelf title="Recently added" more={<More sort="added" />} />
+          <View style={{ gap: 6 }}>
+            {pairs.map((pair) => (
+              <View key={pair[0]!.id} style={{ flexDirection: 'row', gap: 10 }}>
+                {pair.map((song) => (
+                  <QuickTile key={song.id} song={song} queue={recentIds} />
+                ))}
+                {pair.length === 1 && <View style={{ flex: 1 }} />}
+              </View>
+            ))}
+          </View>
+        </>
+      )}
+      {playedNotPerfect.length > 0 && (
+        <>
+          <Shelf title="Played a lot, not perfect" more={<More sort="played" />} />
+          {playedNotPerfect.map((song, index) => (
+            <SongRow key={song.id} song={song} queue={playedIds} queueIndex={index} />
+          ))}
+        </>
+      )}
+    </View>
+  );
+}

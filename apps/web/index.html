@@ -14,7 +14,54 @@
     <title>Kashi-Koi!</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Shown until the saved library and session load; React replaces it on first render. -->
+    <div id="root">
+      <style>
+      .boot {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 28px;
+        background: #000;
+      }
+      .boot img {
+        width: 240px;
+        height: auto;
+        image-rendering: pixelated;
+      }
+      .boot span {
+        display: flex;
+        gap: 4px;
+      }
+      .boot i {
+        width: 8px;
+        height: 8px;
+        background: #b4a6e6;
+        animation: boot-block 750ms steps(1) infinite;
+      }
+      .boot i:nth-child(2) {
+        animation-delay: 250ms;
+      }
+      .boot i:nth-child(3) {
+        animation-delay: 500ms;
+      }
+      @keyframes boot-block {
+        0% {
+          opacity: 1;
+        }
+        33.4% {
+          opacity: 0.25;
+        }
+      }
+      </style>
+      <div class="boot" role="progressbar" aria-label="Loading">
+        <img src="./src/assets/kashikoi-logo.webp" alt="Kashi-Koi!">
+        <span><i></i><i></i><i></i></span>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

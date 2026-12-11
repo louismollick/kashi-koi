@@ -410,8 +410,13 @@ test('sync reads when Navidrome added each song', async () => {
         ? ok({
             searchResult3: {
               song: [
-                { ...song, created: '2026-11-02T08:30:00Z' },
-                { ...song, id: 'undated' },
+                {
+                  ...song,
+                  created: '2026-11-02T08:30:00Z',
+                  playCount: 7,
+                  genres: [{ name: 'J-Rock' }, { name: 'Anime' }],
+                },
+                { ...song, id: 'undated', genre: 'J-Pop' },
               ],
               album: [],
             },
@@ -421,6 +426,14 @@ test('sync reads when Navidrome added each song', async () => {
     assert.deepEqual(
       libraryStore.getState().songs.map((song) => song.created),
       [Date.parse('2026-11-02T08:30:00Z'), undefined],
+    );
+    // Play counts and genres come along: OpenSubsonic's genre list, or the single genre field.
+    assert.deepEqual(
+      libraryStore.getState().songs.map((song) => [song.playCount, song.genres]),
+      [
+        [7, ['J-Rock', 'Anime']],
+        [undefined, ['J-Pop']],
+      ],
     );
   } finally {
     sessionStore.setState({ session: null });

@@ -1,17 +1,14 @@
-import { useAvailableReviewList } from '@kashi-koi/core/data/reviewVisibility';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { appStore } from '@kashi-koi/core/store/appStore';
-import { isDue } from '@kashi-koi/core/lyrics/review';
-import { libraryStore } from '@kashi-koi/core/store/libraryStore';
-import { useNow } from '@/hooks/useNow';
+import { getAlbum, libraryStore } from '@kashi-koi/core/store/libraryStore';
+import { useDueCount } from '@/hooks/useDueCount';
 import { colors } from '@/constants/theme';
 import { PixelFrame } from './PixelFrame';
 import { Cover } from './Cover';
 import { Icon } from './Icon';
-import { Marquee } from './Marquee';
-import { ProgressLine } from './PlayerBar';
+import { Percent, useSongFog } from './Fog';
 import { IconButton, Label, styles } from './ui';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 
@@ -21,11 +18,28 @@ const tabs = [
   { name: 'review', title: 'Review', icon: 'book', activeIcon: 'book' },
 ] as const;
 
-/** Display-only song progress; subscribes on its own so the tabs don't re-render every tick. */
+/** The coral line along the mini player's top edge; subscribes on its own so the tabs don't re-render every tick. */
 function MiniProgress() {
-  const position = appStore((state) => state.positionMs),
-    duration = appStore((state) => state.durationMs);
-  return <ProgressLine progress={duration ? position / duration : 0} height={3} track="#363a5e" />;
+  const progress = appStore((state) => (state.durationMs ? Math.min(1, state.positionMs / state.durationMs) : 0));
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        left: 0,
+        top: -2,
+        height: 2,
+        width: `${progress * 100}%`,
+        backgroundColor: colors.coral,
+      }}
+    />
+  );
+}
+
+/** The song's percentage, once it has quiz sentences. */
+function MiniPercent({ songId }: { songId: string }) {
+  const { tiles, percent } = useSongFog(songId);
+  return tiles.length ? <Percent percent={percent} size={17} /> : null;
 }
 
 /** Mini player and tabs remain mounted while browsing the three main screens. */
@@ -35,48 +49,54 @@ export function TabBar({ state, navigation, descriptors }: BottomTabBarProps) {
   const songId = appStore((state) => state.songId);
   const song = libraryStore((state) => (songId ? state.bySong[songId] : undefined));
   const playing = appStore((state) => state.playing);
-  const reviewList = useAvailableReviewList();
-  const now = useNow();
-  const count = reviewList.filter((line) => isDue(line, now)).length;
+  const loading = appStore((state) => state.loading);
+  const count = useDueCount();
   return (
-    <View style={{ backgroundColor: colors.bg, paddingBottom: Math.max(insets.bottom - 6, 10) }}>
+    <View style={{ backgroundColor: colors.bg, paddingBottom: Math.max(insets.bottom - 4, 10) }}>
       {song && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Open player"
-          onPress={() => router.push('/player')}
-          style={{ marginHorizontal: 14, marginBottom: 6 }}
+        // Flat, with the song's progress in coral along the top; the song opens the player.
+        <View
+          style={[styles.row, { height: 56, paddingHorizontal: 14, borderTopWidth: 2, borderTopColor: colors.line }]}
         >
-          <PixelFrame
-            fill={colors.surface}
-            border="#363a5e"
-            contentStyle={[styles.row, { height: 64, padding: 8, paddingRight: 6 }]}
+          <MiniProgress />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Open player for ${song.title}`}
+            onPress={() => router.push('/player')}
+            style={({ pressed }) => [styles.row, { flex: 1, minWidth: 0, opacity: pressed ? 0.7 : 1 }]}
           >
-            <Cover song={song} size={48} />
-            <View style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
-              <Marquee key={songId} style={{ fontWeight: '700', fontSize: 16 }}>
+            <Cover song={getAlbum(song.albumId) ?? song} size={38} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Label numberOfLines={1} style={{ fontSize: 16, lineHeight: 20 }}>
                 {song.title}
-              </Marquee>
-              <Label muted numberOfLines={1} style={{ fontSize: 13 }}>
+              </Label>
+              <Label numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, color: colors.dim }}>
                 {song.artist}
               </Label>
             </View>
-            {/* The 44 point slot the web reserves; the 40 point button sits flush right inside it. */}
-            <View style={{ marginLeft: 4 }}>
-              <IconButton
-                name={playing ? 'pause' : 'play'}
-                fill={colors.coral}
-                border={colors.coralBorder}
-                size={40}
-                label={playing ? 'Pause' : 'Play'}
-                onPress={() => appStore.getState().setPlaying(!playing)}
-              />
-            </View>
-            <View style={{ position: 'absolute', left: 6, right: 6, top: 2 }}>
-              <MiniProgress />
-            </View>
-          </PixelFrame>
-        </Pressable>
+            <MiniPercent songId={song.id} />
+          </Pressable>
+          <IconButton
+            plain
+            name={playing ? 'pause' : 'play'}
+            size={36}
+            iconScale={0.62}
+            label={playing ? 'Pause' : 'Play'}
+            disabled={loading}
+            onPress={() => appStore.getState().setPlaying(!playing)}
+          />
+          <View style={{ marginRight: -8 }}>
+            <IconButton
+              plain
+              name="skipNext"
+              size={36}
+              iconScale={0.62}
+              color={colors.dim}
+              label="Next song"
+              onPress={() => appStore.getState().nextSong()}
+            />
+          </View>
+        </View>
       )}
       <View style={[styles.row, { paddingTop: 6, gap: 0 }]}>
         {tabs.map((tab) => {

@@ -9,9 +9,9 @@ import type { LayoutChangeEvent } from 'react-native';
 import type { Line } from '@kashi-koi/core/types/domain';
 
 /**
- * Plain lyric for listen mode and the edit drawer: white when current, gray otherwise. `marked` adds the
- * in-review dot in the left gutter. `translation` renders below the line when given, so callers decide whether
- * a translation belongs to this line or to the sentence it ends. Memoized: it re-renders only when one of its
+ * Plain lyric for listen mode and the edit drawer: big and white when current, small and dim otherwise. `marked` adds the
+ * in-review dot in the left gutter. `translation` renders below the line when given (unless it only repeats the
+ * line, like a "♪" intro), so callers decide whether a translation belongs to this line or to the sentence it ends. Memoized: it re-renders only when one of its
  * props changes, so pass primitives and stable objects.
  */
 export const LyricRow = memo(function LyricRow({
@@ -27,7 +27,8 @@ export const LyricRow = memo(function LyricRow({
   translation?: string;
   marked?: boolean;
 }) {
-  const color = current ? colors.text : colors.muted;
+  const color = current ? colors.text : '#4a4c68',
+    size = current ? 30 : 19;
   return (
     <View>
       {marked && (
@@ -35,7 +36,7 @@ export const LyricRow = memo(function LyricRow({
           style={{
             position: 'absolute',
             left: -11,
-            top: furigana ? 21 : 10,
+            top: (furigana ? 12 : 0) + size * 0.55,
             width: 6,
             height: 6,
             backgroundColor: colors.coral,
@@ -43,11 +44,13 @@ export const LyricRow = memo(function LyricRow({
         />
       )}
       {furigana ? (
-        <FuriganaLine line={line} compact color={color} />
+        <FuriganaLine line={line} compact size={size} color={color} />
       ) : (
-        <Label style={{ fontSize: 20, lineHeight: 26, color }}>{getLineText(line)}</Label>
+        <Label style={{ fontSize: size, lineHeight: Math.round(size * 1.4), color }}>{getLineText(line)}</Label>
       )}
-      {translation && <Label style={{ marginTop: 4, color }}>{translation}</Label>}
+      {translation && translation !== getLineText(line) && (
+        <Label style={{ marginTop: 4, fontSize: 14, lineHeight: 19, color: colors.lavender }}>{translation}</Label>
+      )}
     </View>
   );
 });

@@ -47,6 +47,10 @@ export type Song = {
   suffix?: string;
   coverArt?: string;
   played?: number;
+  /** Plays Navidrome counted for this user, plus plays recorded here since the last sync. */
+  playCount?: number;
+  /** Genre tags from the server, missing until the next sync for libraries saved before they existed. */
+  genres?: string[];
   /**
    * Navidrome's "recently added" time, epoch ms: the scan date by default on 0.65+ (`RecentlyAddedBy`), the file's
    * creation date on older servers. Missing until the next sync for libraries saved before it existed.

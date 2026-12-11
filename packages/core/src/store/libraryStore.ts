@@ -117,7 +117,7 @@ export const libraryStore = create<
   markPlayed: (songId, at = Date.now()) => {
     const song = get().bySong[songId];
     if (!song) return;
-    const updated = { ...song, played: at };
+    const updated = { ...song, played: at, playCount: (song.playCount ?? 0) + 1 };
     set({
       songs: get().songs.map((song) => (song.id === songId ? updated : song)),
       bySong: { ...get().bySong, [songId]: updated },
@@ -197,6 +197,8 @@ export function carryLyrics(library: Omit<Library, 'lyrics'>, previous: Library)
     ...song,
     lyricsStatus: oldSongs.get(song.id)?.lyricsStatus ?? ('unchecked' as const),
     played: Math.max(song.played ?? 0, oldSongs.get(song.id)?.played ?? 0) || undefined,
+    // A play recorded here may not have reached the server yet (offline, or the scrobble failed).
+    playCount: Math.max(song.playCount ?? 0, oldSongs.get(song.id)?.playCount ?? 0) || undefined,
   }));
   const ids = new Set(songs.map((song) => song.id));
   return {

@@ -220,7 +220,7 @@ export function BreakdownView({
               {state.error}
             </Label>
             <Button label="Retry breakdown" onPress={() => void loadBreakdown(songId, sentenceId)}>
-              <Label className="font-bold">RETRY</Label>
+              <Label className="font-bold">Retry</Label>
             </Button>
           </div>
         ) : state?.status === 'missing' || !target ? (

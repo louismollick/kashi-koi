@@ -1,4 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font } from '@/constants/theme';
 import { PixelFrame } from './PixelFrame';
 import { Icon } from './Icon';
@@ -265,13 +267,150 @@ export function Segmented<T>({
   );
 }
 
-/** Section title on Home
-, Settings and artist pages. */
+/** Section title on Settings and artist pages. */
 export function SectionHeader({ title }: { title: string }) {
   return (
     <Label pixel style={{ fontSize: 27 }}>
       {title}
     </Label>
+  );
+}
+
+/**
+ * Small rectangular pixel button with a Jersey label: the Library's type filter, "All genres". `on` fills it coral.
+ */
+export function PixelButton({
+  children,
+  on = false,
+  onPress,
+  label,
+  size = 17,
+  grow,
+}: {
+  children: string;
+  on?: boolean;
+  onPress: () => void;
+  label?: string;
+  size?: number;
+  /** Share a row's width in this proportion, with the label centered. */
+  grow?: number;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label ?? children}
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      hitSlop={4}
+      style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, flex: grow })}
+    >
+      <PixelFrame
+        fill={on ? colors.coral : colors.panel}
+        border={on ? colors.coralBorder : colors.track}
+        steps={2}
+        contentStyle={{ alignItems: grow ? 'center' : undefined, paddingHorizontal: 9, paddingVertical: 8 }}
+      >
+        <Label pixel style={{ fontSize: size, color: on ? colors.text : '#dfe0ee' }}>
+          {children}
+        </Label>
+      </PixelFrame>
+    </Pressable>
+  );
+}
+
+/**
+ * A plain text dropdown ("Recents ▾"): the label and a chevron; tapping opens a sheet of the options. `active` shows
+ * the label in coral, for a filter that narrows the list.
+ */
+export function Dropdown<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+  active = false,
+}: {
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (value: T) => void;
+  label: string;
+  active?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const insets = useSafeAreaInsets();
+  const current = options.find((option) => option.value === value)?.label ?? '';
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${current}`}
+        onPress={() => setOpen(true)}
+        hitSlop={8}
+        style={({ pressed }) => [styles.row, { gap: 2, opacity: pressed ? 0.7 : 1 }]}
+      >
+        <Label pixel style={{ fontSize: 19, color: active ? colors.coral : colors.text }}>
+          {current}
+        </Label>
+        <Icon name="down" size={16} color={active ? colors.coral : colors.dim} />
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable
+          accessibilityLabel="Close"
+          onPress={() => setOpen(false)}
+          style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}
+        >
+          <View
+            style={{
+              maxHeight: '70%',
+              backgroundColor: colors.bg,
+              borderTopWidth: 2,
+              borderTopColor: colors.track,
+              paddingBottom: insets.bottom + 8,
+            }}
+          >
+            <Label pixel style={{ fontSize: 22, color: colors.lavender, paddingHorizontal: 16, paddingTop: 14 }}>
+              {label}
+            </Label>
+            <ScrollView contentContainerStyle={{ paddingVertical: 6 }}>
+              {options.map((option) => {
+                const on = option.value === value;
+                return (
+                  <Pressable
+                    key={option.value}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => {
+                      setOpen(false);
+                      onChange(option.value);
+                    }}
+                    style={({ pressed }) => [
+                      styles.row,
+                      { minHeight: 46, paddingHorizontal: 16, opacity: pressed ? 0.7 : 1 },
+                    ]}
+                  >
+                    <Label pixel style={{ flex: 1, fontSize: 21, color: on ? colors.coral : colors.text }}>
+                      {option.label}
+                    </Label>
+                    {on && <Icon name="check" size={20} color={colors.coral} />}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
+
+/** Home's section title with its "More ▶" link on the right. */
+export function Shelf({ title, more }: { title: string; more?: ReactNode }) {
+  return (
+    <View style={[styles.row, { paddingTop: 14, paddingBottom: 9 }]}>
+      <Label pixel style={{ fontSize: 26 }}>
+        {title}
+      </Label>
+      <View style={{ marginLeft: 'auto' }}>{more}</View>
+    </View>
   );
 }
 

@@ -1,6 +1,4 @@
-import '@fontsource/m-plus-rounded-1c/400.css';
-import '@fontsource/m-plus-rounded-1c/500.css';
-import '@fontsource/m-plus-rounded-1c/700.css';
+import '@fontsource/dotgothic16/400.css';
 import '@fontsource/jersey-15/400.css';
 import './styles/index.css';
 import { sessionStore } from '@kashi-koi/core/navidrome/session';
@@ -17,7 +15,7 @@ sessionStore.subscribe((state, previous) => {
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');
-// Render nothing (a black page) until the saved state is loaded, like the iOS app holding its splash.
+// index.html's loading screen shows until the saved state is loaded, like the iOS app's loading screen.
 void boot().then(() => {
   createRoot(root).render(
     <StrictMode>

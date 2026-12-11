@@ -47,7 +47,7 @@ export default function AlbumDetailScreen() {
         data={tracks}
         keyExtractor={(song) => song.id}
         contentContainerStyle={styles.content}
-        renderItem={({ item, index }) => <SongRow song={item} number={index + 1} queue={queue} />}
+        renderItem={({ item, index }) => <SongRow song={item} number={index + 1} queue={queue} from={`album:${id}`} />}
         ListHeaderComponent={
           <View style={{ gap: 16 }}>
             <View style={{ alignItems: 'center' }}>

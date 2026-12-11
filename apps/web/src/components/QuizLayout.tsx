@@ -109,7 +109,7 @@ export function Stage({
       >
         <PixelFrame fill={colors.cream} border={colors.coral} contentClassName="px-3 py-1">
           <Label pixel className="text-[26px]" style={{ color: colors.coralDeep }}>
-            NICE!
+            Nice!
           </Label>
         </PixelFrame>
       </div>
@@ -121,8 +121,8 @@ export function Stage({
           style={{ bottom: overlap + 12 }}
           contentClassName="flex min-w-[92px] flex-col items-center px-3 pt-1.5 pb-2"
         >
-          <Label pixel className="text-[18px] tracking-[1px]" style={{ color: colors.combo }}>
-            {best ? 'BEST COMBO' : 'COMBO'}
+          <Label pixel className="text-[18px]" style={{ color: colors.combo }}>
+            {best ? 'Best combo' : 'Combo'}
           </Label>
           <Label
             pixel
@@ -189,7 +189,7 @@ export function RunResult({
 }) {
   return (
     <div className="flex flex-col items-center gap-1">
-      <Label pixel className="text-[36px]" style={{ color: perfect ? colors.combo : colors.cream }}>
+      <Label pixel className="text-[36px]" style={{ color: perfect ? colors.combo : colors.text }}>
         {perfect ? 'Perfect' : score}
       </Label>
       {(detail || perfect) && (
@@ -227,6 +227,7 @@ export function DockScene({
   tag,
   dialog,
   children,
+  plain = false,
 }: {
   combo: number;
   nice: boolean;
@@ -236,8 +237,20 @@ export function DockScene({
   tag?: ReactNode;
   dialog: ReactNode;
   children?: ReactNode;
+  /** The player's layout: no stage or dialogue box, the sentence in the lyrics' place and the answers below. */
+  plain?: boolean;
 }) {
   const desktop = useIsDesktop();
+  if (plain)
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 px-[18px] pt-[10px]">
+          {tag}
+          {dialog}
+        </div>
+        <div className="shrink-0 px-[14px] pt-3 pb-[10px]">{children}</div>
+      </div>
+    );
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-4">
       <Stage combo={combo} nice={nice} best={best} pose={pose} strip={desktop} overlay={overlay} />
@@ -266,13 +279,13 @@ function AnswerTimeBar({ until }: { until: number }) {
   );
 }
 
-const actionLabel = 'text-[23px]';
+const actionLabel = 'text-[22px]';
 
 /**
  * A fixed quiz column: the harbor stage, the sentence in a dialogue box over the dock, then the answers. `lines` is
  * the current sentence (or a gap line with no choices); before the first sentence an analysed song shows its intro,
- * or `runEnd`, the song that just finished, with PLAY AGAIN (`onReplay`). The sentence scrolls when it is long, so
- * the answers and, after a miss, EXPLAIN (`onExplain`) and CONTINUE (`onContinue`, when the song is held) always
+ * or `runEnd`, the song that just finished, with Play again (`onReplay`). The sentence scrolls when it is long, so
+ * the answers and, after a miss, Explain (`onExplain`) and Continue (`onContinue`, when the song is held) always
  * stay on screen. `toast` sits just above the answers, so it never covers the sentence. `notice` replaces the
  * sentence with a short explanation, like a song with no analysis. `count` ("3 OF 12") is the dialogue box's first tag,
  * beside NEW or RUN COMPLETE. `overlay` rides the top of the stage. After a miss she looks at the empty hook until
@@ -289,16 +302,16 @@ export function QuizColumn({
   combo,
   nice,
   until,
-  isNew = false,
   onAnswer,
   onExplain,
   onContinue,
-  continueLabel = 'CONTINUE',
+  continueLabel = 'Continue',
   toast,
   notice,
   count,
   overlay,
   skip,
+  plain = false,
 }: {
   lines?: Line[];
   current?: number;
@@ -310,7 +323,6 @@ export function QuizColumn({
   combo: number;
   nice: boolean;
   until?: number | null;
-  isNew?: boolean;
   onAnswer: (choice: string) => void;
   onExplain?: () => void;
   onContinue?: () => void;
@@ -320,6 +332,8 @@ export function QuizColumn({
   count?: string;
   overlay?: ReactNode;
   skip?: ReactNode;
+  /** The player's layout (see `DockScene`). */
+  plain?: boolean;
 }) {
   // `nice` is the recorded grade, so the miss actions follow scoring even if cached choices went stale.
   const missed = selected !== null && !nice;
@@ -328,6 +342,7 @@ export function QuizColumn({
   const summary = lines?.length ? undefined : runEnd;
   return (
     <DockScene
+      plain={plain}
       combo={combo}
       nice={nice}
       best={summary ? { combo: summary.bestCombo, perfect: summary.perfect } : undefined}
@@ -335,10 +350,10 @@ export function QuizColumn({
       pose={summary?.perfect ? 'catch' : missed ? 'miss' : 'play'}
       overlay={overlay}
       tag={
-        (count || summary || isNew) && (
+        (count || summary) && (
           <span className="flex gap-1.5">
             {count && <Tag fill="#363a5e">{count}</Tag>}
-            {summary ? <Tag>RUN COMPLETE</Tag> : isNew && <Tag>NEW</Tag>}
+            {summary && <Tag>Run complete</Tag>}
           </span>
         )
       }
@@ -356,6 +371,7 @@ export function QuizColumn({
                 <SongIntro info={intro} />
               ) : (
                 <SentenceLines
+                  size={plain ? 28 : 22}
                   lines={lines?.length ? lines : [{ id: 'gap', segments: [{ text: '♪' }] }]}
                   current={current}
                 />
@@ -372,18 +388,25 @@ export function QuizColumn({
       {summary && onReplay ? (
         <Button label="Play the finished song again" onPress={onReplay} className="w-full">
           <Label pixel className={actionLabel}>
-            PLAY AGAIN
+            Play again
           </Label>
         </Button>
       ) : (
-        <Answers choices={choices} selected={selected} onAnswer={onAnswer} />
+        <>
+          {plain && choices.length > 0 && (
+            <Label pixel className="mb-2 block text-[20px]" style={{ color: colors.lavender }}>
+              {gap ? 'Which fits the gap?' : 'What does it mean?'}
+            </Label>
+          )}
+          <Answers choices={choices} selected={selected} onAnswer={onAnswer} />
+        </>
       )}
       {((missed && (onExplain || onContinue)) || skip) && (
         <div className="mt-3 flex gap-[10px]">
           {missed && onExplain && (
             <Button label="Explain this sentence" className="flex-1" onPress={onExplain}>
               <Label pixel className={actionLabel}>
-                EXPLAIN
+                Explain
               </Label>
             </Button>
           )}

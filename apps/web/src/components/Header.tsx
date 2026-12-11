@@ -22,7 +22,7 @@ export function Header() {
         />
         {offline && (
           <Link to="/settings" aria-label="Offline mode, open settings" className="mr-1 ml-auto block">
-            <Tag fill={colors.slate}>OFFLINE</Tag>
+            <Tag fill={colors.slate}>Offline</Tag>
           </Link>
         )}
         <span className={offline ? '' : 'ml-auto'}>

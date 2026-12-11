@@ -26,7 +26,7 @@ const AUTOPLAY_PREVIEW = 20;
 function Heading({ title, onClear }: { title: string; onClear?: () => void }) {
   return (
     <View style={[styles.row, { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 4 }]}>
-      <Label muted pixel style={{ flex: 1, fontSize: 17, letterSpacing: 1 }}>
+      <Label pixel style={{ flex: 1, fontSize: 22, color: colors.lavender }}>
         {title}
       </Label>
       {onClear && (
@@ -209,13 +209,13 @@ export default function FullPlayerScreen() {
         ListHeaderComponent={
           <>
             {header}
-            {queued > 0 && <Heading title="UP NEXT" onClear={() => appStore.getState().clearUpNext()} />}
+            {queued > 0 && <Heading title="Up next" onClear={() => appStore.getState().clearUpNext()} />}
           </>
         }
         ListFooterComponent={
           autoplayRows.length > 0 ? (
             <>
-              <Heading title="AUTOPLAY" />
+              <Heading title="Autoplay" />
               {autoplayRows.map((row) => (
                 <View key={row.song.id} style={{ paddingHorizontal: 16 }}>
                   <SongRow

@@ -4,6 +4,7 @@ import { useSkipTarget } from '@kashi-koi/core/data/skipTarget';
 import { appStore } from '@kashi-koi/core/store/appStore';
 import {
   currentSentence,
+  getAlbum,
   getLyrics,
   hasTranslations,
   libraryStore,
@@ -13,20 +14,25 @@ import {
 import { settingsStore } from '@kashi-koi/core/store/settingsStore';
 import type { Line, Song } from '@kashi-koi/core/types/domain';
 import { colors } from '@kashi-koi/design/tokens';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { memo, type ReactNode, useEffect, useMemo, useState } from 'react';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { openBreakdown, queueStore, toggleQueue } from '@/lib/panels';
 import { openMenuFrom } from '@/lib/songMenu';
-import { ScreenHeader } from './Header';
-import { LyricRow, CenteredList } from './Lyrics';
+import { Cover } from './Cover';
+import { FogStrip, useSongFog } from './Fog';
+import { harborArt } from './Harbor';
+import { CenteredList, LyricRow } from './Lyrics';
+import { Mascot } from './Mascot';
 import { PixelSpinner } from './PixelSpinner';
-import { PlayerBar } from './PlayerBar';
-import { HeaderControls, noAnalysis } from './PlayerControls';
+import { noAnalysis, SongMenuButton } from './PlayerControls';
 import { AddedToast, RunEndToast } from './PlayerToasts';
-import { QuizColumn, Stage } from './QuizLayout';
+import { PhoneTransport } from './PlayerTransport';
+import { QuizColumn } from './QuizLayout';
 import { SongIntro } from './SongIntro';
+import { SpeedButton } from './SpeedButton';
 import { UpNext } from './UpNext';
-import { Button, IconButton, Label } from './ui';
+import { Button, IconButton, Label, PixelButton } from './ui';
 
 /** One tappable listen-mode lyric; a click jumps to the line. Takes only primitives so the memo skips untouched rows. */
 const ListenRow = memo(function ListenRow({
@@ -56,10 +62,7 @@ const ListenRow = memo(function ListenRow({
   );
 });
 
-/** Pixel-font action label on the big player buttons. */
-const bigLabel = 'text-[23px] tracking-[0.5px]';
-
-/** CONTINUE that jumps to timeline line `index`, with a bar along its bottom draining as the song reaches it. */
+/** Continue that jumps to timeline line `index`, with a bar along its bottom draining as the song reaches it. */
 function SkipAhead({ songId, index }: { songId: string; index: number }) {
   const targetMs = getLyrics(songId).timeline[index]?.startMs ?? 0;
   const position = appStore((state) => state.positionMs);
@@ -74,8 +77,8 @@ function SkipAhead({ songId, index }: { songId: string; index: number }) {
       contentClassName="relative"
       onPress={() => appStore.getState().jumpToLine(index)}
     >
-      <Label pixel className={bigLabel}>
-        CONTINUE
+      <Label pixel className="text-[22px]">
+        Continue
       </Label>
       <span aria-hidden className="absolute inset-x-2 bottom-[5px] h-[3px] bg-[#ffffff40]">
         <span
@@ -94,7 +97,6 @@ function SkipAhead({ songId, index }: { songId: string; index: number }) {
  */
 function PlayerBody({ song }: { song: Song }) {
   const songId = song.id;
-  const desktop = useIsDesktop();
   const count = useSentenceCount(songId);
   const lineIndex = appStore((state) => state.lineIndex);
   const showTranslations = settingsStore((state) => state.showTranslations);
@@ -205,7 +207,8 @@ function PlayerBody({ song }: { song: Song }) {
         toast={showToast ? <AddedToast /> : runEnd && !beforeLyrics ? <RunEndToast /> : undefined}
         notice={translated ? undefined : noAnalysis}
         skip={skipTo === undefined ? undefined : <SkipAhead key={skipTo} songId={songId} index={skipTo} />}
-        count={desktop ? count?.toUpperCase() : undefined}
+        count={count}
+        plain
       />
     );
   else if (!lines.length)
@@ -217,10 +220,8 @@ function PlayerBody({ song }: { song: Song }) {
   else
     body = (
       <>
-        {/* On the desktop the lyrics scroll out from under the harbor strip, so their top edge fades. */}
-        <div
-          className={desktop ? 'min-h-0 flex-1 [mask-image:linear-gradient(transparent,#000_28px)]' : 'min-h-0 flex-1'}
-        >
+        {/* The lyrics fade out at both edges as they scroll. */}
+        <div className="min-h-0 flex-1 [mask-image:linear-gradient(transparent,#000_28px,#000_calc(100%-28px),transparent)]">
           <CenteredList
             key={songId}
             index={lineIndex}
@@ -230,13 +231,15 @@ function PlayerBody({ song }: { song: Song }) {
             {lines.map((line, index) => {
               const sentence = sentenceAt[index];
               // Analyzed translations follow the whole sentence, so they sit under its last line.
-              const translation = !showTranslations
-                ? undefined
-                : sentence
-                  ? sentence.end === index
-                    ? lyrics?.sentences.find((item) => item.id === sentence.sentenceId)?.translation
-                    : undefined
-                  : (timeline[index]?.translation ?? line.translation);
+              const isCurrent = sentence && occurrence ? sentence === occurrence : index === lineIndex;
+              const translation =
+                !showTranslations || !isCurrent
+                  ? undefined
+                  : sentence
+                    ? sentence.end === index
+                      ? lyrics?.sentences.find((item) => item.id === sentence.sentenceId)?.translation
+                      : undefined
+                    : (timeline[index]?.translation ?? line.translation);
               return (
                 <ListenRow
                   // A chorus line repeats, so a line's position keeps its key unique.
@@ -244,7 +247,7 @@ function PlayerBody({ song }: { song: Song }) {
                   key={`${index}:${line.id}`}
                   line={line}
                   index={index}
-                  current={sentence && occurrence ? sentence === occurrence : index === lineIndex}
+                  current={isCurrent}
                   furigana={showTranslations}
                   translation={translation}
                   marked={!!sentence && reviewed.has(sentence.sentenceId)}
@@ -253,49 +256,36 @@ function PlayerBody({ song }: { song: Song }) {
             })}
           </CenteredList>
         </div>
-        <div className="relative shrink-0 px-4 pt-2 pb-7">
+        <div className="relative flex shrink-0 gap-2 px-[14px] pt-2 pb-3">
           {(showToast || runEnd) && (
-            <div className="absolute right-4 bottom-full left-4">{showToast ? <AddedToast /> : <RunEndToast />}</div>
+            <div className="absolute right-[14px] bottom-full left-[14px] mb-2">
+              {showToast ? <AddedToast /> : <RunEndToast />}
+            </div>
           )}
-          <div className="flex items-center gap-[10px]">
-            {explainable && sentenceId && (
-              <Button
-                label="Explain this sentence"
-                contentClassName="px-4! py-3.5!"
-                onPress={() => explain(sentenceId)}
-              >
-                <Label pixel className={bigLabel}>
-                  EXPLAIN
-                </Label>
-              </Button>
-            )}
-            <Button
-              disabled={!canAdd}
-              label={inReview ? 'In review' : 'Review this sentence later'}
-              fill={colors.coral}
-              border={colors.coralBorder}
-              className="flex-1"
-              contentClassName="relative py-3.5!"
-              onPress={() => appStore.getState().addLostMark()}
+          {explainable && sentenceId && (
+            <PixelButton size={22} grow={1} label="Explain this sentence" onPress={() => explain(sentenceId)}>
+              Explain
+            </PixelButton>
+          )}
+          {canAdd || inReview ? (
+            <PixelButton
+              size={22}
+              grow={2}
+              on={canAdd}
+              label={inReview ? 'In review' : 'Review this sentence later (L)'}
+              onPress={() => {
+                if (canAdd) appStore.getState().addLostMark();
+              }}
             >
-              <Label pixel className="text-[29px] tracking-[0.5px]">
-                {inReview ? 'IN REVIEW' : 'REVIEW LATER'}
-              </Label>
-              <Label
-                pixel
-                className="pointer-events-none absolute top-[3px] left-2 hidden text-[14px] opacity-70 min-[1024px]:block"
-              >
-                L
-              </Label>
-            </Button>
-          </div>
+              {inReview ? 'In review' : 'Review later'}
+            </PixelButton>
+          ) : null}
         </div>
       </>
     );
   return (
     <>
       {status}
-      {desktop && !quizToggle && <Stage strip />}
       {body}
       {playbackError && (
         <Label className="block px-4 pb-2" style={{ color: colors.red }}>
@@ -318,63 +308,164 @@ function useSentenceCount(songId: string) {
     : undefined;
 }
 
-/** Desktop Up next under the harbor strip; the close button on the strip goes back to the lyrics or quiz. */
+/**
+ * The song's fog map across the player, then "38% clear" and the combo: this run's live combo in gold while quizzing,
+ * its best so far otherwise. Nothing for a song the quiz can't ask about.
+ */
+function FogHeader({ songId, size = 18 }: { songId: string; size?: number }) {
+  const { tiles, percent } = useSongFog(songId);
+  const quizToggle = appStore((state) => state.quizToggle);
+  const combo = appStore((state) => (state.quizToggle ? state.run.combo : state.run.bestCombo));
+  if (!tiles.length) return null;
+  return (
+    <div className="shrink-0">
+      <FogStrip tiles={tiles} />
+      <div className="mt-[7px] flex items-center">
+        <Label pixel style={{ fontSize: size, color: percent === 100 ? colors.green : colors.muted }}>
+          {percent}% clear
+        </Label>
+        {(quizToggle || combo > 0) && (
+          <Label pixel className="ml-auto" style={{ fontSize: size, color: quizToggle ? colors.combo : colors.muted }}>
+            {quizToggle ? `Combo ${combo}` : `Best combo ${combo}`}
+          </Label>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Desktop Up next in the pane, with a close button back to the lyrics or quiz. */
 function PaneQueue() {
   return (
     <>
-      <Stage
-        strip
-        overlay={
-          <>
-            <span />
-            <IconButton name="close" size={40} label="Hide Up next" onPress={toggleQueue} />
-          </>
-        }
-      />
-      <div className="min-h-0 flex-1 overflow-y-auto px-1">
+      <div className="flex shrink-0 items-center justify-between px-[26px] pb-2">
+        <Label pixel className="text-[26px]">
+          Up next
+        </Label>
+        <IconButton plain name="close" size={36} label="Hide Up next" onPress={toggleQueue} />
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-[26px]">
         <UpNext />
       </div>
     </>
   );
 }
 
+/** The phone player's header: close, the song (opening Up next), playback speed and the song menu. */
+function PhoneHeader({ song }: { song: Song }) {
+  const router = useRouter();
+  const navigate = useNavigate();
+  return (
+    <header className="flex shrink-0 items-center gap-[10px] px-[14px] pt-[max(env(safe-area-inset-top),10px)] pb-3">
+      <IconButton
+        plain
+        name="down"
+        size={36}
+        iconScale={0.72}
+        label="Close"
+        onPress={() => (router.history.canGoBack() ? router.history.back() : navigate({ to: '/', replace: true }))}
+      />
+      {/* The song opens the full player: Up next and autoplay. */}
+      <Link
+        to="/full-player"
+        aria-label={`Up next after ${song.title}`}
+        className="flex min-w-0 flex-1 items-center gap-[10px] active:opacity-70"
+      >
+        <Cover song={getAlbum(song.albumId) ?? song} size={44} />
+        <span className="block min-w-0 flex-1">
+          <Label lines={1} className="text-[17px] leading-[22px]">
+            {song.title}
+          </Label>
+          <Label lines={1} className="text-[13px] leading-[18px]" style={{ color: colors.dim }}>
+            {song.artist}
+          </Label>
+        </span>
+      </Link>
+      <SpeedButton />
+      <SongMenuButton song={song} plain />
+    </header>
+  );
+}
+
 /**
- * The player. The desktop shell mounts it as the harbor pane: the one place the harbor and the mascot live, with
- * lyrics or the quiz (or Up next) under her and playback in the bar along the bottom of the window. With nothing
- * playing she dozes on the same strip. The phone `/player` route mounts it full screen with a down chevron and its own
- * bar, like the iOS player sheet.
+ * The player. The phone `/player` route mounts it full screen: header, fog map, lyrics or the quiz, then the
+ * transport. The desktop shell mounts it as the harbor pane: the same song header, fog map and lyrics over the harbor,
+ * with the mascot on the deck in the corner and the transport along the pane's
+ * bottom (`PaneTransport`). With nothing playing she dozes.
  */
 export function PlayerPane() {
   const desktop = useIsDesktop();
   const songId = appStore((state) => state.songId);
   const song = libraryStore((state) => (songId ? state.bySong[songId] : undefined));
   const queueOpen = queueStore((state) => state.open);
-  const count = useSentenceCount(songId ?? '');
-  if (!song)
-    return desktop ? (
-      <div className="flex min-h-0 flex-1 flex-col bg-bg">
-        <Stage strip pose="doze" />
-        <Label muted className="block px-4 py-3">
-          Nothing playing
-        </Label>
+  const quizToggle = appStore((state) => state.quizToggle);
+  if (desktop)
+    return (
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-bg">
+        <img
+          src={harborArt('wide').src}
+          alt=""
+          draggable={false}
+          className="pixelated absolute inset-0 h-full w-full object-cover object-bottom"
+        />
+        <div
+          className="absolute inset-0"
+          style={{ background: 'linear-gradient(180deg,#000 0,#000e 50%,#000c 78%,#0009 100%)' }}
+        />
+        {/* She steps aside while quizzing, where the answers fill the bottom of the pane. */}
+        {!(song && quizToggle) && (
+          <div className="pointer-events-none absolute right-6 bottom-0">
+            <Mascot size={132} pose={song ? 'play' : 'doze'} />
+          </div>
+        )}
+        <div className="relative flex min-h-0 flex-1 flex-col pt-5">
+          {song ? (
+            <>
+              <div className="flex shrink-0 flex-col gap-[14px] px-[26px] pb-3">
+                <div className="flex items-center gap-3">
+                  <Cover song={getAlbum(song.albumId) ?? song} size={64} />
+                  <span className="block min-w-0 flex-1">
+                    <Label lines={1} className="text-[22px] leading-7">
+                      {song.title}
+                    </Label>
+                    <Label lines={1} className="text-sm" style={{ color: colors.dim }}>
+                      {song.artist}
+                    </Label>
+                  </span>
+                  <SpeedButton />
+                  <SongMenuButton song={song} plain />
+                </div>
+                <FogHeader songId={song.id} size={20} />
+              </div>
+              {queueOpen ? <PaneQueue /> : <PlayerBody song={song} />}
+            </>
+          ) : (
+            <Label className="block px-[26px]" style={{ color: colors.dim }}>
+              Nothing playing
+            </Label>
+          )}
+        </div>
       </div>
-    ) : (
+    );
+  if (!song)
+    return (
       <div className="flex min-h-0 flex-1 flex-col bg-bg">
-        <ScreenHeader sheet />
-        <Label muted className="block p-4">
+        <div className="px-[14px] pt-[max(env(safe-area-inset-top),10px)]">
+          <IconButton plain name="down" size={36} iconScale={0.72} label="Close" onPress={() => history.back()} />
+        </div>
+        <Label className="block p-4" style={{ color: colors.dim }}>
           No song playing
         </Label>
       </div>
     );
-  if (desktop)
-    return (
-      <div className="flex min-h-0 flex-1 flex-col bg-bg">{queueOpen ? <PaneQueue /> : <PlayerBody song={song} />}</div>
-    );
   return (
     <div className="relative flex min-h-0 flex-1 flex-col bg-bg">
-      <ScreenHeader sheet title={count} right={<HeaderControls song={song} />} />
+      <PhoneHeader song={song} />
+      <div className="px-[14px] pb-2">
+        <FogHeader songId={song.id} />
+      </div>
       <PlayerBody song={song} />
-      <PlayerBar />
+      <PhoneTransport song={song} />
     </div>
   );
 }

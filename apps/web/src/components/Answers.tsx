@@ -2,14 +2,13 @@ import { gapOf } from '@kashi-koi/core/lyrics/choices';
 import type { Choice } from '@kashi-koi/core/types/domain';
 import { colors } from '@kashi-koi/design/tokens';
 import { Icon } from './Icon';
-import { PixelFrame } from './PixelFrame';
 import { Button, Label } from './ui';
 
 /**
- * Meaning Match choices. When the choices only differ in one phrase (a sentence with a quiz), each button holds
- * just that phrase and the sentence around it is shown once with a gap (see `GapSentence`). Otherwise each button
- * holds a whole translation. After an answer the right choice turns green, and a picked decoy shows its reason.
- * On desktop each button carries the key that picks it (1, 2, 3) until the sentence is answered.
+ * Meaning Match choices as full-width pixel buttons, each with the key that picks it (1, 2, 3) at its right edge.
+ * When the choices only differ in one phrase (a sentence with a quiz), each button holds just that phrase and the
+ * sentence around it is shown once with a gap (see `GapSentence`). Otherwise each button holds a whole translation.
+ * After an answer the right choice turns green with a check, and a picked decoy shows its reason.
  */
 export function Answers({
   choices,
@@ -34,44 +33,28 @@ export function Answers({
             key={`${index}:${choice.text}`}
             label={label}
             onPress={() => onAnswer(choice.text)}
-            fill={correct ? colors.greenDeep : wrong ? '#5c2632' : colors.maroon}
-            border={correct ? colors.green : wrong ? colors.red : '#9a6270'}
+            fill={correct ? colors.greenDeep : wrong ? '#5c2632' : colors.panel}
+            border={correct ? colors.green : wrong ? colors.red : colors.track}
             className={selected !== null && !correct && !wrong ? 'opacity-55' : undefined}
-            contentClassName="relative min-h-[52px]! px-3! py-2!"
+            contentClassName="min-h-[52px]! justify-start! gap-3 px-[14px]! py-2!"
           >
-            {selected === null && (
-              <Label
-                pixel
-                className="pointer-events-none absolute top-[3px] left-2 hidden text-[14px] min-[1024px]:block"
-                style={{ color: colors.cream }}
-              >
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <Label className={`block text-[17px] leading-[23px] ${gap ? 'line-clamp-2' : 'line-clamp-4'}`}>
+                {label}
+              </Label>
+              {wrong && choice.reason && (
+                <Label className="block text-[13px] leading-[18px]" style={{ color: colors.cream }}>
+                  {choice.reason}
+                </Label>
+              )}
+            </span>
+            {correct ? (
+              <Icon name="check" color={colors.green} size={22} />
+            ) : (
+              <Label pixel className="shrink-0 text-[18px]" style={{ color: colors.dim }}>
                 {index + 1}
               </Label>
             )}
-            <span className="relative flex w-full items-center self-stretch">
-              <span className="flex min-w-0 flex-1 flex-col gap-1 px-[30px]">
-                <Label
-                  className={`block text-center text-[17px] leading-[23px] ${gap ? 'line-clamp-2' : 'line-clamp-4'}`}
-                >
-                  {label}
-                </Label>
-                {wrong && choice.reason && (
-                  <Label className="block text-center text-[13px] leading-[18px]" style={{ color: colors.cream }}>
-                    {choice.reason}
-                  </Label>
-                )}
-              </span>
-              {correct && (
-                <PixelFrame
-                  fill="#25b36b"
-                  border={null}
-                  className="absolute right-0"
-                  contentClassName="flex h-[30px] w-[30px] items-center justify-center"
-                >
-                  <Icon name="check" color="#ffffff" size={22} />
-                </PixelFrame>
-              )}
-            </span>
           </Button>
         );
       })}
@@ -91,10 +74,10 @@ export function GapSentence({ gap, answer }: { gap: { before: string; after: str
         <span
           role="img"
           aria-label="blank"
-          className="inline-block h-[1em] w-[110px] border-b-2 border-combo align-bottom"
+          className="inline-block h-[1em] w-[110px] border-b-2 border-coral align-bottom"
         />
       ) : (
-        <span className="font-bold text-combo underline decoration-combo">{answer}</span>
+        <span className="text-green underline decoration-green">{answer}</span>
       )}
       {gap.after}
     </Label>
