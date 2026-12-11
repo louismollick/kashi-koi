@@ -27,7 +27,7 @@ on:
       - 'scripts/build-sidestore-ipa.sh'
       - '.github/workflows/sidestore.yml'
   # Not pull_request_target: GitHub blocks it on public repos by default. pull_request skips
-  # PRs with merge conflicts, so a conflicted PR closed unmerged keeps its release until deleted.
+  # PRs with merge conflicts, so a conflicted PR closed unmerged or unlabeled keeps its release.
   pull_request:
     types: [labeled, unlabeled, synchronize, reopened, closed]
 
