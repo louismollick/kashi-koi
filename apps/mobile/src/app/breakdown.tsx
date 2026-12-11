@@ -9,7 +9,7 @@ import { englishSpans, loadBreakdown, useBreakdown } from '@kashi-koi/core/analy
 import { alignReading } from '@kashi-koi/core/japanese/text';
 import { currentSentence, libraryStore } from '@kashi-koi/core/store/libraryStore';
 import { FuriganaLine } from '@/components/LineCard';
-import { Button, IconButton, Label, styles } from '@/components/ui';
+import { Button, IconButton, Label, Sheet, styles } from '@/components/ui';
 
 /** The one accent for a tapped chunk: the chunk, its English and its explanation. Yellow marks what a step adds. */
 const tapped = '#6fb8ff';
@@ -209,70 +209,63 @@ export default function BreakdownScreen() {
   );
 
   return (
-    <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim }}>
-      <Pressable
-        accessibilityLabel="Close"
-        accessibilityRole="button"
-        onPress={() => router.back()}
-        style={{ flex: 1 }}
-      />
-      <View
-        style={{
-          height: Math.min(height * 0.84, height - insets.top - 12),
-          backgroundColor: colors.bg,
-          borderTopWidth: 2,
-          borderTopColor: colors.track,
-        }}
-      >
-        <View style={[styles.row, { paddingHorizontal: 14, paddingTop: 14 }]}>
-          <IconButton name="close" label="Close" onPress={() => router.back()} />
-        </View>
-        {sentence && (
-          <View
-            style={{
-              paddingHorizontal: 20,
-              paddingTop: 12,
-              paddingBottom: 16,
-              gap: 10,
-              borderBottomWidth: 1,
-              borderBottomColor: colors.track,
-            }}
-          >
-            {chunks.length ? (
-              <ChunkSentence chunks={chunks} selected={selected} onSelect={select} />
-            ) : (
-              sentence.lines.map((line, index) => <FuriganaLine key={index} compact size={21} line={line} />)
-            )}
-            <Translation translation={sentence.sentence.translation ?? ''} chunks={chunks} selected={selected} />
-          </View>
-        )}
-        <ScrollView
-          ref={scroll}
-          onLayout={(event) => {
-            range.current.viewport = event.nativeEvent.layout.height;
-          }}
-          onContentSizeChange={(_, content) => {
-            range.current.content = content;
-          }}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: insets.bottom + 24 }}
-        >
-          {chunks.map((chunk, index) =>
-            item(index, <Ladder chunk={chunk} on={index === selected} />, { paddingBottom: 22 }),
-          )}
-          {state?.status === 'ready' ? null : state?.status === 'failed' ? (
-            <View style={{ gap: 12, alignItems: 'flex-start' }}>
-              <Label style={{ color: colors.red }}>{state.error}</Label>
-              <Button label="Retry breakdown" onPress={() => void loadBreakdown(songId, sentenceId)}>
-                <Label style={{ fontWeight: '700' }}>Retry</Label>
-              </Button>
-            </View>
-          ) : state?.status === 'missing' || !target ? (
-            <Label muted>Not explained yet</Label>
-          ) : (
-            <PixelSpinner color={colors.lavender} accessibilityLabel="Explaining sentence" />
-          )}
-        </ScrollView>
+    <Sheet
+      onClose={() => router.back()}
+      style={{
+        height: Math.min(height * 0.84, height - insets.top - 12),
+        backgroundColor: colors.bg,
+        borderTopWidth: 2,
+        borderTopColor: colors.track,
+      }}
+    >
+      <View style={[styles.row, { paddingHorizontal: 14, paddingTop: 14 }]}>
+        <IconButton name="close" label="Close" onPress={() => router.back()} />
       </View>
-    </View>
+      {sentence && (
+        <View
+          style={{
+            paddingHorizontal: 20,
+            paddingTop: 12,
+            paddingBottom: 16,
+            gap: 10,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.track,
+          }}
+        >
+          {chunks.length ? (
+            <ChunkSentence chunks={chunks} selected={selected} onSelect={select} />
+          ) : (
+            sentence.lines.map((line, index) => <FuriganaLine key={index} compact size={21} line={line} />)
+          )}
+          <Translation translation={sentence.sentence.translation ?? ''} chunks={chunks} selected={selected} />
+        </View>
+      )}
+      <ScrollView
+        ref={scroll}
+        onLayout={(event) => {
+          range.current.viewport = event.nativeEvent.layout.height;
+        }}
+        onContentSizeChange={(_, content) => {
+          range.current.content = content;
+        }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: insets.bottom + 24 }}
+      >
+        {chunks.map((chunk, index) =>
+          item(index, <Ladder chunk={chunk} on={index === selected} />, { paddingBottom: 22 }),
+        )}
+        {state?.status === 'ready' ? null : state?.status === 'failed' ? (
+          <View style={{ gap: 12, alignItems: 'flex-start' }}>
+            <Label style={{ color: colors.red }}>{state.error}</Label>
+            <Button label="Retry breakdown" onPress={() => void loadBreakdown(songId, sentenceId)}>
+              <Label style={{ fontWeight: '700' }}>Retry</Label>
+            </Button>
+          </View>
+        ) : state?.status === 'missing' || !target ? (
+          <Label muted>Not explained yet</Label>
+        ) : (
+          <PixelSpinner color={colors.lavender} accessibilityLabel="Explaining sentence" />
+        )}
+      </ScrollView>
+    </Sheet>
   );
 }

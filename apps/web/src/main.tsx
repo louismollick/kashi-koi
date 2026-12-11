@@ -15,8 +15,20 @@ sessionStore.subscribe((state, previous) => {
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');
-// index.html's loading screen shows until the saved state is loaded, like the iOS app's loading screen.
-void boot().then(() => {
+/**
+ * Both pixel faces, so the first frame isn't drawn in a fallback font that then swaps and reflows. Capped, like the
+ * iOS app: a font that fails or stalls falls back rather than holding the loading screen.
+ */
+const fonts = Promise.race([
+  // The kana sample pulls DotGothic16's kana subset too, not just Latin, for Japanese titles and lyrics.
+  Promise.all([document.fonts.load("15px 'DotGothic16'", 'aあア'), document.fonts.load("16px 'Jersey 15'")]).catch(
+    () => {},
+  ),
+  new Promise((resolve) => setTimeout(resolve, 2000)),
+]);
+
+// index.html's loading screen shows until the saved state and fonts are loaded, like the iOS app's loading screen.
+void Promise.all([boot(), fonts]).then(() => {
   createRoot(root).render(
     <StrictMode>
       <RouterProvider router={router} />

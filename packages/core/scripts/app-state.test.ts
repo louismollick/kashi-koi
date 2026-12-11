@@ -347,7 +347,7 @@ test('a no-lyrics song starts safely in listen and quiz modes with working trans
     appStore.getState().startSong(song.id);
     assert.equal(appStore.getState().songId, song.id);
     assert.equal(appStore.getState().playing, true);
-    assert.equal(appStore.getState().lineIndex, 0);
+    assert.equal(appStore.getState().lineIndex, -1);
     assert.equal(appStore.getState().quizToggle, false);
     const before = appStore.getState().reviewList;
     appStore.getState().jumpToLine(-1);
@@ -355,7 +355,7 @@ test('a no-lyrics song starts safely in listen and quiz modes with working trans
     appStore.getState().answer(correctAnswer());
     appStore.getState().addLostMark();
     appStore.getState().advanceLine();
-    assert.equal(appStore.getState().lineIndex, 0);
+    assert.equal(appStore.getState().lineIndex, -1);
     assert.equal(appStore.getState().runEnd, null);
     assert.deepEqual(appStore.getState().run.answers, {});
     assert.deepEqual(appStore.getState().reviewList, before);
@@ -658,6 +658,20 @@ test('learning state survives hydration while playback stays transient, and rese
   assert.deepEqual(appStore.getState().reviewList, []);
   assert.equal(settingsStore.getState().showTranslations, true);
   assert.equal(settingsStore.getState().translationPrompted, false);
+});
+
+test('a song with an intro starts before its first line, as playback will report', () => {
+  const lyrics = getLyrics('dawn');
+  libraryStore.getState().setLyricsResult('dawn', 'synced', {
+    ...lyrics,
+    timeline: [{ ...lyrics.timeline[0]!, startMs: 1000, endMs: 3000 }, ...lyrics.timeline.slice(1)],
+  });
+  appStore.getState().startSong('dawn');
+  assert.equal(appStore.getState().lineIndex, -1);
+  appStore.getState().updatePlayback(0, 238000, true);
+  assert.equal(appStore.getState().lineIndex, -1);
+  appStore.getState().restartRun();
+  assert.equal(appStore.getState().lineIndex, -1);
 });
 
 test('a lost mark between occurrences still marks the current Japanese line', () => {
