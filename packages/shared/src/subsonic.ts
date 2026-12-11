@@ -21,7 +21,7 @@ export type ServerSong = {
   suffix?: string;
   coverArt?: string;
   played?: string;
-  /** When Navidrome first scanned the file, ISO 8601. */
+  /** ISO 8601. Navidrome sends its "recently added" time; see `Song.created`. */
   created?: string;
 };
 export type ServerAlbum = {

@@ -47,7 +47,10 @@ export type Song = {
   suffix?: string;
   coverArt?: string;
   played?: number;
-  /** When the song was added to Navidrome, epoch ms. Missing until the next sync for libraries saved before it existed. */
+  /**
+   * Navidrome's "recently added" time, epoch ms: the scan date by default on 0.65+ (`RecentlyAddedBy`), the file's
+   * creation date on older servers. Missing until the next sync for libraries saved before it existed.
+   */
   created?: number;
   lyricsStatus: LyricsStatus;
 };

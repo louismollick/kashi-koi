@@ -429,6 +429,16 @@ test('Recently added leaves out hidden songs and lists the newest first', () => 
     getRecentlyAdded({ hideUnsynced: false, hideNonJapanese: false }, 3, recent).map((song) => song.id),
     ['dawn', 'glass', songs[6]!.id],
   );
+  // Play times don't matter, and songs without an added time stay out.
+  const mixed = [
+    { ...firstSong, id: 'old', created: 1, played: 9 },
+    { ...firstSong, id: 'new', created: 9, played: 1 },
+    { ...firstSong, id: 'undated', created: undefined, played: 5 },
+  ];
+  assert.deepEqual(
+    getRecentlyAdded({ hideUnsynced: false, hideNonJapanese: false }, 3, mixed).map((song) => song.id),
+    ['new', 'old'],
+  );
   // An album scanned in one go shares its added time, so it keeps track order.
   const album = [2, 1, 3].map((track) => ({ ...firstSong, id: `t${track}`, track, created: 5000 }));
   assert.deepEqual(
