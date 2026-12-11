@@ -50,13 +50,13 @@ export function announceNowPlaying(song: Song) {
 export const reachedPlayed = (positionMs: number, durationMs: number) =>
   durationMs > 0 && positionMs >= Math.min(durationMs / 2, 240000);
 
-/** Record a played song: Recently played locally, then a submission scrobble unless offline. */
+/** Record a played song: its play time locally, then a submission scrobble unless offline. */
 export function recordPlayed(song: Song) {
   const session = sessionStore.getState().session,
     at = Date.now();
   libraryStore.getState().markPlayed(song.id, at);
   void (async () => libraryDb().savePlayed(song.id, at))().catch(() =>
-    appStore.setState({ playbackError: 'Could not save Recently played' }),
+    appStore.setState({ playbackError: 'Could not save play history' }),
   );
   if (session && !settingsStore.getState().offlineMode)
     void request(session, 'scrobble', { id: song.id, submission: true, time: at }).catch(() =>

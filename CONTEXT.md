@@ -53,7 +53,7 @@ Lyrics with a timestamp per line, which is what the app needs to follow, mark an
 _Avoid_: Timed lyrics, LRC
 
 **Hidden song**:
-A song without synced lyrics, left out of browsing, search, Recently played and queues while the hide setting is on (the default). An album or artist with no visible songs is hidden too.
+A song without synced lyrics, left out of browsing, search, Recently added and queues while the hide setting is on (the default). An album or artist with no visible songs is hidden too.
 _Avoid_: Filtered song, unsupported song
 
 **Lyrics scan**:

@@ -6,7 +6,7 @@ import { HarborScene } from '@/components/Harbor';
 import { TabHeader } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { PixelFrame } from '@/components/PixelFrame';
-import { RecentlyPlayed } from '@/components/RecentlyPlayed';
+import { RecentlyAdded } from '@/components/RecentlyAdded';
 import { Screen } from '@/components/Screen';
 import { useDueCount } from '@/components/TabBar';
 import { Label } from '@/components/ui';
@@ -18,7 +18,7 @@ export const Route = createFileRoute('/_app/')({ component: HomeScreen });
 /**
  * Phone Home: the harbor hero scrolls away and its review row overlaps the dock's bottom edge. The row keeps one
  * height either way: red with the count when something is due, quiet with the next due day once nothing is, when she
- * holds up her catch. The desktop has no separate Home: the Library, with Recently played on top, is its home,
+ * holds up her catch. The desktop has no separate Home: the Library, with Recently added on top, is its home,
  * and the harbor lives in the harbor pane.
  */
 function HomeScreen() {
@@ -78,7 +78,7 @@ function HomeScreen() {
             </PixelFrame>
           )}
         </Link>
-        <RecentlyPlayed rows={2} minTile={100} />
+        <RecentlyAdded rows={2} minTile={100} />
       </div>
     </Screen>
   );

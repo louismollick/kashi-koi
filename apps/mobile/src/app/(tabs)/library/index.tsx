@@ -24,7 +24,7 @@ import { Cover } from '@/components/Cover';
 import { Button, Label, styles } from '@/components/ui';
 import type { Playlist } from '@kashi-koi/core/types/domain';
 
-const segments = ['Albums', 'Artists', 'Songs', 'Playlists'] as const;
+const segments = ['Artists', 'Albums', 'Songs', 'Playlists'] as const;
 
 /** A playlist with its visible song count; opens the playlist page. */
 function PlaylistRow({ playlist, count }: { playlist: Playlist; count: number }) {
@@ -60,7 +60,7 @@ const column = (index: number) => ({
 /** Recycled grids and rows for the entire in-memory library. */
 export default function LibraryScreen() {
   const { width } = useWindowDimensions();
-  const [segment, setSegment] = useState<(typeof segments)[number]>('Albums'),
+  const [segment, setSegment] = useState<(typeof segments)[number]>('Artists'),
     [query, setQuery] = useState('');
   const songs = libraryStore((state) => state.songs),
     albums = libraryStore((state) => state.albums),

@@ -133,6 +133,7 @@ export function syncLibrary(
       coverArt: song.coverArt,
       suffix: song.suffix,
       played: song.played ? Date.parse(song.played) || undefined : undefined,
+      created: song.created ? Date.parse(song.created) || undefined : undefined,
       lyricsStatus: 'unchecked',
     }));
     const library = carryLyrics(
@@ -182,8 +183,8 @@ export async function scan(
   const targets = libraryStore
     .getState()
     .songs.filter((song) => all || ['unchecked', 'error'].includes(song.lyricsStatus))
-    // Recently played first, so Home settles before the long tail.
-    .sort((a, b) => (b.played ?? 0) - (a.played ?? 0));
+    // Recently added first, so Home settles before the long tail.
+    .sort((a, b) => (b.created ?? 0) - (a.created ?? 0));
   let cursor = 0,
     completed = 0,
     errors = 0,

@@ -1141,6 +1141,7 @@ export const songs: LibrarySong[] = legacySongs.map(({ color, accent, rank, line
   ...song,
   track: index + 1,
   played: 1000 - index,
+  created: 1000 - index,
   lyricsStatus: hasLyrics ? 'synced' : 'none',
 }));
 export const albums = legacyAlbums.map(({ color, accent, ...album }) => ({

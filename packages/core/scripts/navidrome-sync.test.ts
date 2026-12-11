@@ -343,12 +343,12 @@ test('sync preserves analyses accepted while SQLite replacement is pending', asy
   }
 });
 
-test('scans check recently played songs first and publish results together', async () => {
+test('scans check recently added songs first and publish results together', async () => {
   const original = globalThis.fetch,
-    targets = [undefined, 30, 10, 20].map((played, index) => ({
+    targets = [undefined, 30, 10, 20].map((created, index) => ({
       ...songs[0]!,
       id: String(index),
-      played,
+      created,
       lyricsStatus: 'unchecked' as const,
     }));
   libraryStore.getState().setLibrary({ songs: targets, albums, artists, lyrics: {} });
@@ -393,6 +393,35 @@ test('switching offline after a save still publishes that saved result', async (
     );
     assert.equal(libraryStore.getState().bySong[song.id]!.lyricsStatus, 'none');
     assert.equal(settingsStore.getState().lastScanAt, null);
+  } finally {
+    sessionStore.setState({ session: null });
+    globalThis.fetch = original;
+  }
+});
+
+test('sync reads when Navidrome added each song', async () => {
+  const original = globalThis.fetch,
+    { created, ...song } = songs[0]!;
+  const ok = (body: object) => Response.json({ 'subsonic-response': { status: 'ok', ...body } });
+  try {
+    sessionStore.setState({ session });
+    globalThis.fetch = async (input) =>
+      new URL(String(input)).pathname.includes('search3')
+        ? ok({
+            searchResult3: {
+              song: [
+                { ...song, created: '2026-11-02T08:30:00Z' },
+                { ...song, id: 'undated' },
+              ],
+              album: [],
+            },
+          })
+        : ok({ artists: { index: [] }, lyricsList: {} });
+    await syncLibrary(async () => {});
+    assert.deepEqual(
+      libraryStore.getState().songs.map((song) => song.created),
+      [Date.parse('2026-11-02T08:30:00Z'), undefined],
+    );
   } finally {
     sessionStore.setState({ session: null });
     globalThis.fetch = original;

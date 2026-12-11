@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { colors } from '@/constants/theme';
-import { getRecentlyPlayed, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
+import { getRecentlyAdded, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
 import { appStore } from '@kashi-koi/core/store/appStore';
 import { Header } from '@/components/Header';
 import { HarborScene } from '@/components/Harbor';
@@ -30,7 +30,7 @@ export default function HomeScreen() {
   const now = useNow();
   const count = reviewList.filter((line) => isDue(line, now)).length;
   const coverSize = (width - 56) / 3,
-    recent = useMemo(() => getRecentlyPlayed(filters, 6, songs), [filters, songs]);
+    recent = useMemo(() => getRecentlyAdded(filters, 6, songs), [filters, songs]);
   return (
     <View style={styles.page}>
       <Header />
@@ -90,7 +90,7 @@ export default function HomeScreen() {
               </PixelFrame>
             )}
           </Pressable>
-          {recent.length > 0 && <SectionHeader title="Recently played" />}
+          {recent.length > 0 && <SectionHeader title="Recently added" />}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
             {recent.map((song) => (
               <Pressable

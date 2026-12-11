@@ -22,7 +22,7 @@ import {
   libraryStore,
 } from '../src/store/libraryStore';
 import {
-  getRecentlyPlayed,
+  getRecentlyAdded,
   getVisibleLibrary,
   getVisibleSongs,
   hasJapaneseLyrics,
@@ -419,15 +419,31 @@ test('albums and artists with only unsynced songs appear only when unsynced song
   );
 });
 
-test('Recently played leaves out hidden songs and preserves visible order', () => {
+test('Recently added leaves out hidden songs and lists the newest first', () => {
   const recent = [songs[6]!, firstSong, songs[7]!, songs[1]!];
   assert.deepEqual(
-    getRecentlyPlayed({ hideUnsynced: true, hideNonJapanese: false }, 3, recent).map((song) => song.id),
+    getRecentlyAdded({ hideUnsynced: true, hideNonJapanese: false }, 3, recent).map((song) => song.id),
     ['dawn', 'glass'],
   );
   assert.deepEqual(
-    getRecentlyPlayed({ hideUnsynced: false, hideNonJapanese: false }, 3, recent).map((song) => song.id),
+    getRecentlyAdded({ hideUnsynced: false, hideNonJapanese: false }, 3, recent).map((song) => song.id),
     ['dawn', 'glass', songs[6]!.id],
+  );
+  // Play times don't matter, and songs without an added time stay out.
+  const mixed = [
+    { ...firstSong, id: 'old', created: 1, played: 9 },
+    { ...firstSong, id: 'new', created: 9, played: 1 },
+    { ...firstSong, id: 'undated', created: undefined, played: 5 },
+  ];
+  assert.deepEqual(
+    getRecentlyAdded({ hideUnsynced: false, hideNonJapanese: false }, 3, mixed).map((song) => song.id),
+    ['new', 'old'],
+  );
+  // An album scanned in one go shares its added time, so it keeps track order.
+  const album = [2, 1, 3].map((track) => ({ ...firstSong, id: `t${track}`, track, created: 5000 }));
+  assert.deepEqual(
+    getRecentlyAdded({ hideUnsynced: false, hideNonJapanese: false }, 3, album).map((song) => song.id),
+    ['t1', 't2', 't3'],
   );
 });
 
@@ -1666,7 +1682,7 @@ test('Japanese visibility requires a Japanese line in scanned synced lyrics', ()
     const filters = { hideUnsynced, hideNonJapanese: true };
     assert.deepEqual(getVisibleSongs(source, filters), [japanese]);
     assert.deepEqual(getVisibleLibrary(filters).songs, [japanese]);
-    assert.deepEqual(getRecentlyPlayed(filters, 6, source), [japanese]);
+    assert.deepEqual(getRecentlyAdded(filters, 6, source), [japanese]);
   }
   libraryStore.getState().setLyricsResult(japanese.id, 'synced', { ...japaneseLyrics, lines: [] });
   assert.equal(hasJapaneseLyrics(japanese.id), false);

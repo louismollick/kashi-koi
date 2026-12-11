@@ -1,4 +1,4 @@
-import { getRecentlyPlayed, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
+import { getRecentlyAdded, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
 import { appStore } from '@kashi-koi/core/store/appStore';
 import { libraryStore } from '@kashi-koi/core/store/libraryStore';
 import { useMemo, useRef } from 'react';
@@ -10,20 +10,20 @@ import { Label, SectionHeader } from './ui';
 import { gridLayout } from './VirtualList';
 
 /**
- * "Recently played" and `rows` full rows of covers, as many across as fit tiles of `minTile`px. Playing one queues
- * the recents as shown. Nothing renders until something has been played.
+ * "Recently added" and `rows` full rows of covers, as many across as fit tiles of `minTile`px. Playing one queues
+ * them as shown. Nothing renders until the library has synced with added dates.
  */
-export function RecentlyPlayed({ rows, minTile }: { rows: number; minTile: number }) {
+export function RecentlyAdded({ rows, minTile }: { rows: number; minTile: number }) {
   const songs = libraryStore((state) => state.songs);
   const filters = useLibraryFilters();
   const openPlayer = useOpenPlayer();
   const grid = useRef<HTMLDivElement>(null);
   const width = useElementWidth(grid);
   const { columns, size } = gridLayout(width, minTile, 12);
-  const recent = useMemo(() => getRecentlyPlayed(filters, columns * rows, songs), [filters, columns, rows, songs]);
+  const recent = useMemo(() => getRecentlyAdded(filters, columns * rows, songs), [filters, columns, rows, songs]);
   return (
     <div className={recent.length ? 'flex flex-col gap-[14px]' : undefined}>
-      {recent.length > 0 && <SectionHeader title="Recently played" />}
+      {recent.length > 0 && <SectionHeader title="Recently added" />}
       <div
         ref={grid}
         className="grid justify-between gap-y-3"

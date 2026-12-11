@@ -51,7 +51,7 @@ The main app gets JS and asset changes as over-the-air updates. Each push to mai
 ## Use
 
 - Log in with your server URL, username and password. The app offers the Japanese to English language download, then syncs the library and checks songs for synced lyrics. Translation continues on the phone while the app is open, with the playing song and its queue first. Retry the language download in Settings.
-- Library shows albums, artists, songs and your Navidrome playlists. Songs without synced lyrics, or whose lyrics have no Japanese, are hidden by default. Change either in Settings.
+- Home shows your recently added songs, in Navidrome's own recently-added order. Library shows artists, albums, songs and your Navidrome playlists. Songs without synced lyrics, or whose lyrics have no Japanese, are hidden by default. Change either in Settings.
 - Play an album, artist, playlist or song. Long-press a song, album or artist to Play next or Add to queue. In the full player, drag Up next rows by their handle, long-press one to remove it, or Clear the rest. Repeat song in the song menu replays the playing song until you skip. The speed button in either player's header cycles 1x, 0.75x and 0.5x. The queue and position come back, paused, after a relaunch.
 - Lyrics follow audio, including repeated lines, with the current line centred. Tap a line or drag the coral line above the player to seek. Audio continues in the background with lock-screen and headphone play, pause, seek, next and previous controls.
 - REVIEW LATER adds the current Japanese line to your review list. UNDO lasts three seconds. Repeated chorus occurrences share one review entry.
