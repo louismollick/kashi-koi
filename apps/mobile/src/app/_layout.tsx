@@ -54,7 +54,6 @@ const navigationTheme = {
 const transparentModal = {
   presentation: 'transparentModal',
   animation: 'fade',
-  animationDuration: 200,
   contentStyle: { backgroundColor: 'transparent' },
 } as const;
 
