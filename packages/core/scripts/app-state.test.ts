@@ -22,7 +22,7 @@ import {
   libraryStore,
 } from '../src/store/libraryStore';
 import {
-  getRecentlyPlayed,
+  getRecentlyAdded,
   getVisibleLibrary,
   getVisibleSongs,
   hasJapaneseLyrics,
@@ -419,14 +419,14 @@ test('albums and artists with only unsynced songs appear only when unsynced song
   );
 });
 
-test('Recently played leaves out hidden songs and preserves visible order', () => {
+test('Recently added leaves out hidden songs and lists the newest first', () => {
   const recent = [songs[6]!, firstSong, songs[7]!, songs[1]!];
   assert.deepEqual(
-    getRecentlyPlayed({ hideUnsynced: true, hideNonJapanese: false }, 3, recent).map((song) => song.id),
+    getRecentlyAdded({ hideUnsynced: true, hideNonJapanese: false }, 3, recent).map((song) => song.id),
     ['dawn', 'glass'],
   );
   assert.deepEqual(
-    getRecentlyPlayed({ hideUnsynced: false, hideNonJapanese: false }, 3, recent).map((song) => song.id),
+    getRecentlyAdded({ hideUnsynced: false, hideNonJapanese: false }, 3, recent).map((song) => song.id),
     ['dawn', 'glass', songs[6]!.id],
   );
 });
@@ -1666,7 +1666,7 @@ test('Japanese visibility requires a Japanese line in scanned synced lyrics', ()
     const filters = { hideUnsynced, hideNonJapanese: true };
     assert.deepEqual(getVisibleSongs(source, filters), [japanese]);
     assert.deepEqual(getVisibleLibrary(filters).songs, [japanese]);
-    assert.deepEqual(getRecentlyPlayed(filters, 6, source), [japanese]);
+    assert.deepEqual(getRecentlyAdded(filters, 6, source), [japanese]);
   }
   libraryStore.getState().setLyricsResult(japanese.id, 'synced', { ...japaneseLyrics, lines: [] });
   assert.equal(hasJapaneseLyrics(japanese.id), false);

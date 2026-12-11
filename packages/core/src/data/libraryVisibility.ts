@@ -55,7 +55,7 @@ export function isHiddenSong(song: Song, filters: LibraryFilters) {
   );
 }
 
-/** Use for browsing, Recently played and queue candidates in their existing order. */
+/** Use for browsing, Recently added and queue candidates in their existing order. */
 export function getVisibleSongs(source: Song[], filters: LibraryFilters) {
   return source.filter((song) => !isHiddenSong(song, filters));
 }
@@ -73,11 +73,11 @@ export function getVisibleLibrary(
   return { songs: visibleSongs, albums: visibleAlbums, artists: visibleArtists };
 }
 
-/** Fill the short Home shortcut list from the visible recent order. */
-export function getRecentlyPlayed(filters: LibraryFilters, limit: number, source = libraryStore.getState().songs) {
+/** Fill the short Home shortcut list with the newest visible songs on the server. */
+export function getRecentlyAdded(filters: LibraryFilters, limit: number, source = libraryStore.getState().songs) {
   return getVisibleSongs(source, filters)
-    .filter((song) => song.played)
-    .sort((a, b) => b.played! - a.played!)
+    .filter((song) => song.created)
+    .sort((a, b) => b.created! - a.created!)
     .slice(0, limit);
 }
 

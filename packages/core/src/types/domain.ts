@@ -47,6 +47,8 @@ export type Song = {
   suffix?: string;
   coverArt?: string;
   played?: number;
+  /** When the song was added to Navidrome, epoch ms. Missing until the next sync for libraries saved before it existed. */
+  created?: number;
   lyricsStatus: LyricsStatus;
 };
 export type Album = {

@@ -26,14 +26,14 @@ import { Button, Label } from '@/components/ui';
 import { VirtualGrid, VirtualList } from '@/components/VirtualList';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { cn } from '@/lib/cn';
-import { RecentlyPlayed } from '@/components/RecentlyPlayed';
+import { RecentlyAdded } from '@/components/RecentlyAdded';
 
-const tabs = ['albums', 'artists', 'songs', 'playlists'] as const;
+const tabs = ['artists', 'albums', 'songs', 'playlists'] as const;
 const tabLabels = { albums: 'Albums', artists: 'Artists', songs: 'Songs', playlists: 'Playlists' } as const;
 
 // The sub-tab and the search live in the URL, so going back from an album returns to the same list.
 const search = z.object({
-  tab: z.enum(tabs).catch('albums').default('albums'),
+  tab: z.enum(tabs).catch('artists').default('artists'),
   q: z.string().catch('').default(''),
 });
 
@@ -65,7 +65,7 @@ function PlaylistRow({ playlist, count }: { playlist: Playlist; count: number })
 }
 
 /**
- * Virtualized grids and rows for the entire in-memory library. The desktop's home: Recently played heads it, its
+ * Virtualized grids and rows for the entire in-memory library. The desktop's home: Recently added heads it, its
  * search lives in the top bar and the sub-tabs are a pixel tab strip.
  */
 function LibraryScreen() {
@@ -153,7 +153,7 @@ function LibraryScreen() {
         <div className={desktop ? 'flex flex-col gap-5 pb-5' : 'flex flex-col gap-4 pb-4'}>
           {desktop ? (
             <>
-              {!query && <RecentlyPlayed rows={1} minTile={minTile} />}
+              {!query && <RecentlyAdded rows={1} minTile={minTile} />}
               <div role="tablist" aria-label="Library" className="flex items-end gap-6 border-b border-slate">
                 {tabs.map((value) => (
                   <button
