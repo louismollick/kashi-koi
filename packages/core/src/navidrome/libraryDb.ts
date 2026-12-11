@@ -14,7 +14,7 @@ export type LibraryDb = {
   replaceLibrary(library: Pick<Library, 'songs' | 'albums' | 'artists' | 'playlists'>): Promise<void>;
   /** Save a scan batch atomically. Results for songs no longer in the library are skipped. */
   saveLyricsResults(results: LyricsResult[]): Promise<void>;
-  /** Record when a song was last played. */
+  /** Record a play: when the song was last played, and one more on its play count. */
   savePlayed(songId: string, played: number): Promise<void>;
   /** Persist a translated song's lines together, keyed by Japanese text. */
   saveTranslations(translations: Translations): Promise<void>;

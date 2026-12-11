@@ -263,7 +263,7 @@ export default function BreakdownScreen() {
             <View style={{ gap: 12, alignItems: 'flex-start' }}>
               <Label style={{ color: colors.red }}>{state.error}</Label>
               <Button label="Retry breakdown" onPress={() => void loadBreakdown(songId, sentenceId)}>
-                <Label style={{ fontWeight: '700' }}>RETRY</Label>
+                <Label style={{ fontWeight: '700' }}>Retry</Label>
               </Button>
             </View>
           ) : state?.status === 'missing' || !target ? (

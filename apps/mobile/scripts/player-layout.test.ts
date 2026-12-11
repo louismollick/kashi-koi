@@ -118,8 +118,9 @@ test('the actual quiz screen renders its musical gap before the first line witho
   t.after(cleanup);
   const html = renderToStaticMarkup(React.createElement(PlayerScreen));
   assert.ok(html.includes('♪'));
-  assert.ok(html.includes('Mascot bobbing'));
-  assert.ok(html.includes('COMBO'));
+  // The phone quiz is the plain layout: no harbor stage, the combo sits in the fog header.
+  assert.ok(!html.includes('Mascot'));
+  assert.ok(html.includes('Combo'));
   assert.ok(!html.includes('Play line'));
   assert.ok(!html.includes('DIDN'));
   assert.ok(!html.includes(songLyrics.dawn!.lines[0]!.translation!));

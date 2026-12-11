@@ -4,15 +4,20 @@ import { useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
 import { settingsStore } from '@kashi-koi/core/store/settingsStore';
 import { Label } from './ui';
 
-/** Thin row that turns the library filters (synced, Japanese) off together, or back on. */
+/**
+ * Thin row that turns the library filters (synced, Japanese) off together, or back on. `inline` drops the row's
+ * height, for the Library's sort bar.
+ */
 export function HiddenSongsRow({
   count,
   kind = 'songs',
   album = false,
+  inline = false,
 }: {
   count: number;
   kind?: 'songs' | 'albums' | 'artists' | 'playlists';
   album?: boolean;
+  inline?: boolean;
 }) {
   const filters = useLibraryFilters();
   if (!count) return null;
@@ -28,16 +33,15 @@ export function HiddenSongsRow({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${description} · ${action}`}
+      hitSlop={inline ? 10 : undefined}
       onPress={() => {
         const state = settingsStore.getState();
         if (state.hideSongsWithoutSyncedLyrics === hiding) state.toggleHideSongsWithoutSyncedLyrics();
         if (state.hideSongsWithoutJapanese === hiding) state.toggleHideSongsWithoutJapanese();
       }}
       style={({ pressed }) => ({
-        minHeight: 44,
+        minHeight: inline ? undefined : 36,
         justifyContent: 'center',
-        borderBottomWidth: 1,
-        borderColor: colors.track,
         opacity: pressed ? 0.7 : 1,
       })}
     >

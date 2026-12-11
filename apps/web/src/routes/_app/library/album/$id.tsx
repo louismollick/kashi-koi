@@ -73,7 +73,7 @@ function AlbumDetailScreen() {
           <VirtualList
             items={tracks}
             rowHeight={songRowHeight}
-            renderItem={(song, index) => <SongRow song={song} number={index + 1} queue={queue} />}
+            renderItem={(song, index) => <SongRow song={song} number={index + 1} queue={queue} from={`album:${id}`} />}
           />
           <HiddenSongsRow count={hiddenCount} album />
         </div>

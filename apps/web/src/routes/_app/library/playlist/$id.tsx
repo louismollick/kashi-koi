@@ -64,7 +64,9 @@ function PlaylistDetailScreen() {
           <VirtualList
             items={tracks}
             rowHeight={songRowHeight}
-            renderItem={(song, index) => <SongRow song={song} number={index + 1} queue={queue} queueIndex={index} />}
+            renderItem={(song, index) => (
+              <SongRow song={song} number={index + 1} queue={queue} queueIndex={index} from={`playlist:${id}`} />
+            )}
           />
           <HiddenSongsRow count={hiddenCount} album />
         </div>

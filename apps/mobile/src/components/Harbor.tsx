@@ -15,6 +15,13 @@ const art = {
   deckTop: 0.785,
 } as const;
 
+/** The 3:1 panorama of the same harbor, for strips like the Home HUD. */
+const wide = {
+  day: require('../../assets/harbor-wide.webp'),
+  night: require('../../assets/harbor-wide-night.webp'),
+  aspect: 2172 / 724,
+} as const;
+
 /** Moonlit harbor from 7pm to 6am, local time. */
 export function isNight(now: number) {
   const hour = new Date(now).getHours();
@@ -22,10 +29,11 @@ export function isNight(now: number) {
 }
 
 /**
- * The harbor at the current time of day, with its aspect ratio (width over height). It flips at 7pm and 6am while the
+ * The harbor at the current time of day, with its aspect ratio (width over height): the classic cut, or the `wide`
+ * panorama. It flips at 7pm and 6am while the
  * app stays open, and catches up when the app returns to the foreground.
  */
-export function useHarborArt() {
+export function useHarborArt(cut: 'classic' | 'wide' = 'classic') {
   const now = useNow();
   const [night, setNight] = useState(() => isNight(Date.now()));
   // Bumped at each boundary, so the effect always reads the clock again and schedules the next one, even when a
@@ -40,7 +48,8 @@ export function useHarborArt() {
     const timer = setTimeout(() => setBoundary((count) => count + 1), next.getTime() - at);
     return () => clearTimeout(timer);
   }, [now, boundary]);
-  return { src: night ? art.night : art.day, aspect: art.aspect };
+  const pick = cut === 'wide' ? wide : art;
+  return { src: night ? pick.night : pick.day, aspect: pick.aspect };
 }
 
 /**

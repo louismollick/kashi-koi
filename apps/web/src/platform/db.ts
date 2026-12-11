@@ -160,6 +160,7 @@ export function createLibraryDb(name = 'kashi-koi'): LibraryDb {
           .equals(songId)
           .modify((row) => {
             row.data.played = played;
+            row.data.playCount = (row.data.playCount ?? 0) + 1;
           })
           .then(() => {}),
       );

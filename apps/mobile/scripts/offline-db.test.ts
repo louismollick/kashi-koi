@@ -150,6 +150,7 @@ test('SQLite atomically invalidates replacement breakdowns, rolls back interrupt
     await db.savePlayed(first!.id, 12345);
     const played = (await db.loadAll()).songs.find((song) => song.id === first!.id);
     assert.equal(played?.played, 12345);
+    assert.equal(played?.playCount, (first!.playCount ?? 0) + 1);
     assert.equal(played?.lyricsStatus, 'synced');
     // A sync keeps lyrics of surviving songs untouched and prunes those of removed songs.
     await db.replaceLibrary({ songs: [{ ...played!, lyricsStatus: 'synced' }], albums, artists });

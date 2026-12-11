@@ -92,7 +92,7 @@ function Stage({ combo, nice, best, pose = 'play' }: { combo: number; nice: bool
           contentStyle={{ paddingHorizontal: 12, paddingVertical: 4 }}
         >
           <Label pixel style={{ color: colors.coralDeep, fontSize: 26 }}>
-            NICE!
+            Nice!
           </Label>
         </PixelFrame>
       </Animated.View>
@@ -102,8 +102,8 @@ function Stage({ combo, nice, best, pose = 'play' }: { combo: number; nice: bool
         style={{ position: 'absolute', right: 14, bottom: overlap + 12 }}
         contentStyle={{ alignItems: 'center', paddingHorizontal: 12, paddingTop: 6, paddingBottom: 8, minWidth: 92 }}
       >
-        <Label pixel style={{ color: colors.combo, fontSize: 18, letterSpacing: 1 }}>
-          {best ? 'BEST COMBO' : 'COMBO'}
+        <Label pixel style={{ color: colors.combo, fontSize: 18 }}>
+          {best ? 'Best combo' : 'Combo'}
         </Label>
         <Label
           pixel
@@ -207,6 +207,7 @@ export function DockScene({
   tag,
   dialog,
   children,
+  plain = false,
 }: {
   combo: number;
   nice: boolean;
@@ -215,7 +216,19 @@ export function DockScene({
   tag?: ReactNode;
   dialog: ReactNode;
   children?: ReactNode;
+  /** The player's layout: no stage or dialogue box, the sentence in the lyrics' place and the answers below. */
+  plain?: boolean;
 }) {
+  if (plain)
+    return (
+      <View style={{ flex: 1, minHeight: 0 }}>
+        <View style={{ flex: 1, minHeight: 0, gap: 8, paddingHorizontal: 18, paddingTop: 10 }}>
+          {tag && <View style={{ flexDirection: 'row' }}>{tag}</View>}
+          {dialog}
+        </View>
+        <View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10 }}>{children}</View>
+      </View>
+    );
   return (
     <View style={{ flex: 1, minHeight: 0, paddingBottom: 16 }}>
       <Stage combo={combo} nice={nice} best={best} pose={pose} />
@@ -246,8 +259,8 @@ function AnswerTimeBar({ until }: { until: number }) {
 /**
  * A fixed quiz column: the harbor stage, the sentence in a dialogue box over the dock, then the answers. `lines` is
  * the current sentence (or a gap line with no choices); before the first sentence an analysed song shows its intro,
- * or `runEnd`, the song that just finished, with PLAY AGAIN (`onReplay`). The sentence scrolls only when it overflows, so
- * the answers and, after a miss, EXPLAIN (`onExplain`) and CONTINUE (`onContinue`, when the song is held) always
+ * or `runEnd`, the song that just finished, with Play again (`onReplay`). The sentence scrolls only when it overflows, so
+ * the answers and, after a miss, Explain (`onExplain`) and Continue (`onContinue`, when the song is held) always
  * stay on screen. `toast` sits just above the answers, so it never covers the sentence. After a miss she looks at
  * the empty hook until the next sentence. `skip` (a CONTINUE that jumps ahead) takes the action row once there is
  * nothing left to answer.
@@ -263,13 +276,13 @@ export function QuizColumn({
   combo,
   nice,
   until,
-  isNew = false,
   onAnswer,
   onExplain,
   onContinue,
-  continueLabel = 'CONTINUE',
+  continueLabel = 'Continue',
   toast,
   skip,
+  plain = false,
 }: {
   lines?: Line[];
   current?: number;
@@ -281,13 +294,14 @@ export function QuizColumn({
   combo: number;
   nice: boolean;
   until?: number | null;
-  isNew?: boolean;
   onAnswer: (choice: string) => void;
   onExplain?: () => void;
   onContinue?: () => void;
   continueLabel?: string;
   toast?: ReactNode;
   skip?: ReactNode;
+  /** The player's layout (see `DockScene`). */
+  plain?: boolean;
 }) {
   // `nice` is the recorded grade, so the miss actions follow scoring even if cached choices went stale.
   const missed = selected !== null && !nice;
@@ -296,12 +310,13 @@ export function QuizColumn({
   const summary = lines?.length ? undefined : runEnd;
   return (
     <DockScene
+      plain={plain}
       combo={combo}
       nice={nice}
       best={summary ? { combo: summary.bestCombo, perfect: summary.perfect } : undefined}
       // A perfect run lands a koi; a miss leaves a bare hook until the next sentence.
       pose={summary?.perfect ? 'catch' : missed ? 'miss' : 'play'}
-      tag={summary ? <Tag>RUN COMPLETE</Tag> : isNew ? <Tag>NEW</Tag> : undefined}
+      tag={summary ? <Tag>Run complete</Tag> : undefined}
       dialog={
         <>
           <ScrollView bounces={false} style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: 14 }}>
@@ -311,6 +326,7 @@ export function QuizColumn({
               <SongIntro info={intro} />
             ) : (
               <SentenceLines
+                size={plain ? 28 : 22}
                 lines={lines?.length ? lines : [{ id: 'gap', segments: [{ text: '♪' }] }]}
                 current={current}
               />
@@ -325,19 +341,26 @@ export function QuizColumn({
       {toast && <View style={{ marginBottom: 12 }}>{toast}</View>}
       {summary && onReplay ? (
         <Button label="Play the finished song again" onPress={onReplay}>
-          <Label pixel style={{ fontSize: 23 }}>
-            PLAY AGAIN
+          <Label pixel style={{ fontSize: 22 }}>
+            Play again
           </Label>
         </Button>
       ) : (
-        <Answers choices={choices} selected={selected} onAnswer={onAnswer} />
+        <>
+          {plain && choices.length > 0 && (
+            <Label pixel style={{ fontSize: 20, color: colors.lavender, marginBottom: 8 }}>
+              {gap ? 'Which fits the gap?' : 'What does it mean?'}
+            </Label>
+          )}
+          <Answers choices={choices} selected={selected} onAnswer={onAnswer} />
+        </>
       )}
       {((missed && (onExplain || onContinue)) || skip) && (
         <View style={[styles.row, { marginTop: 12 }]}>
           {missed && onExplain && (
             <Button label="Explain this sentence" style={{ flex: 1 }} onPress={onExplain}>
-              <Label pixel style={{ fontSize: 23 }}>
-                EXPLAIN
+              <Label pixel style={{ fontSize: 22 }}>
+                Explain
               </Label>
             </Button>
           )}
@@ -350,7 +373,7 @@ export function QuizColumn({
               border={colors.coralBorder}
               onPress={onContinue}
             >
-              <Label pixel style={{ fontSize: 23 }}>
+              <Label pixel style={{ fontSize: 22 }}>
                 {continueLabel}
               </Label>
             </Button>

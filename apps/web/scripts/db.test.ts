@@ -139,6 +139,9 @@ test('savePlayed updates one song in place and ignores unknown songs', async () 
     loaded.songs.map((song) => song.played),
     unchecked.map((song, index) => (index === 1 ? 12345 : song.played)),
   );
+  // Each saved play adds one to the song's play count.
+  await db.savePlayed(unchecked[1]!.id, 23456);
+  assert.equal((await db.loadAll()).songs[1]!.playCount, (unchecked[1]!.playCount ?? 0) + 2);
   assert.deepEqual(
     loaded.songs.map((song) => song.id),
     unchecked.map((song) => song.id),

@@ -45,7 +45,7 @@ export default function ClipReviewScreen() {
           best={results.length ? { combo: best, perfect } : undefined}
           // She lands a koi when at least one clip was right.
           pose={hits > 0 ? 'catch' : 'play'}
-          tag={results.length ? <Tag>REVIEW DONE</Tag> : undefined}
+          tag={results.length ? <Tag>Review done</Tag> : undefined}
           dialog={
             results.length ? (
               <RunResult perfect={perfect} score={`${hits} of ${results.length} right`} />
@@ -56,7 +56,7 @@ export default function ClipReviewScreen() {
         >
           <Button label="Back to review" onPress={() => router.back()}>
             <Label pixel style={{ fontSize: 23 }}>
-              BACK TO REVIEW
+              Back to review
             </Label>
           </Button>
         </DockScene>
@@ -72,7 +72,6 @@ export default function ClipReviewScreen() {
       <ScreenHeader sheet title={`Sentence ${clip.index + 1} of ${clip.ids.length}`} />
       <QuizColumn
         lines={current?.lines}
-        isNew={item.kind === 'new'}
         choices={clip.choices[item.sentenceId] ?? []}
         selected={answer?.choice ?? null}
         nice={answer?.correct === true}
@@ -84,7 +83,7 @@ export default function ClipReviewScreen() {
             : undefined
         }
         onContinue={() => appStore.getState().nextClip()}
-        continueLabel="NEXT"
+        continueLabel="Next"
       />
       <PlayerBar clipReview />
     </View>

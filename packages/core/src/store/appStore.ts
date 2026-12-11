@@ -250,8 +250,13 @@ type AppState = {
   addedId: string | null;
   addedExpiresAt: number | null;
   nextReviewId: number;
-  /** `index` picks which occurrence of a song that appears twice in `list` plays. */
-  startSong: (songId: string, list?: string[], index?: number) => void;
+  /** When each song, album, artist or playlist was last played from, for the Library's Recents order. */
+  recents: Record<string, number>;
+  /**
+   * `index` picks which occurrence of a song that appears twice in `list` plays. `from` is what the user played from
+   * (an album page, a playlist), recorded in `recents`; it defaults to the song itself.
+   */
+  startSong: (songId: string, list?: string[], index?: number, from?: RecentSource) => void;
   playNext: (songIds: string[]) => void;
   addToQueue: (songIds: string[]) => void;
   playUpNext: (position: number) => void;
@@ -293,12 +298,24 @@ type AppState = {
   jumpToClip: (index: number) => void;
 };
 
+/** What playback started from: `song:<id>`, `album:<id>`, `artist:<id>` or `playlist:<id>`. */
+export type RecentSource = `${'song' | 'album' | 'artist' | 'playlist'}:${string}`;
+
+/** Recents keeps the newest few hundred sources, so the saved blob stays small. */
+const RECENTS_KEPT = 300;
+function withRecent(recents: Record<string, number>, source: RecentSource) {
+  const next: Record<string, number> = { ...recents, [source]: Date.now() };
+  const entries = Object.entries(next);
+  if (entries.length <= RECENTS_KEPT) return next;
+  return Object.fromEntries(entries.sort((a, b) => b[1] - a[1]).slice(0, RECENTS_KEPT));
+}
+
 /** Shuffle optionally, then play visible songs as the queue. */
-function startList(songs: Song[], shuffle: boolean) {
+function startList(songs: Song[], shuffle: boolean, from: RecentSource) {
   const ids = getVisibleSongs(songs, getLibraryFilters()).map((song) => song.id);
   if (!ids.length) return;
   if (shuffle) shuffled(ids);
-  appStore.getState().startSong(ids[0]!, ids);
+  appStore.getState().startSong(ids[0]!, ids, undefined, from);
 }
 
 /** Queue actions with nothing playing start the songs as a new queue. */
@@ -350,7 +367,8 @@ export const appStore = create<AppState>()(
       addedId: null,
       addedExpiresAt: null,
       nextReviewId: 1,
-      startSong: (songId, list, index) => {
+      recents: {},
+      startSong: (songId, list, index, from) => {
         if (
           !getSong(songId) ||
           (get().loading &&
@@ -363,6 +381,7 @@ export const appStore = create<AppState>()(
           queued = new Set(queue);
         set({
           queue,
+          recents: withRecent(get().recents, from ?? `song:${songId}`),
           autoplay: shuffled(
             getVisibleSongs(libraryStore.getState().songs, getLibraryFilters())
               .map((song) => song.id)
@@ -371,9 +390,10 @@ export const appStore = create<AppState>()(
         });
         playQueueSong(songId, index !== undefined && queue[index] === songId ? index : queue.indexOf(songId));
       },
-      startAlbum: (albumId, shuffle = false) => startList(getAlbumSongs(albumId), shuffle),
-      startArtist: (artistId, shuffle = false) => startList(getArtistSongs(artistId), shuffle),
-      startPlaylist: (playlistId, shuffle = false) => startList(getPlaylistSongs(playlistId), shuffle),
+      startAlbum: (albumId, shuffle = false) => startList(getAlbumSongs(albumId), shuffle, `album:${albumId}`),
+      startArtist: (artistId, shuffle = false) => startList(getArtistSongs(artistId), shuffle, `artist:${artistId}`),
+      startPlaylist: (playlistId, shuffle = false) =>
+        startList(getPlaylistSongs(playlistId), shuffle, `playlist:${playlistId}`),
       // With nothing playing, both start the songs instead.
       playNext: (songIds) => {
         if (!get().songId) return startIdle(songIds);
@@ -873,6 +893,7 @@ export const appStore = create<AppState>()(
         reviewList: state.reviewList,
         fog: state.fog,
         perfectRuns: state.perfectRuns,
+        recents: state.recents,
         quizToggle: state.quizToggle,
         nextReviewId: state.nextReviewId,
         songId: state.songId,

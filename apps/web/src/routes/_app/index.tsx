@@ -1,84 +1,88 @@
-import { useAvailableReviewList } from '@kashi-koi/core/data/reviewVisibility';
-import { nextDue, reviewTime } from '@kashi-koi/core/lyrics/review';
+import { settingsStore } from '@kashi-koi/core/store/settingsStore';
 import { colors } from '@kashi-koi/design/tokens';
-import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
-import { HarborScene } from '@/components/Harbor';
-import { TabHeader } from '@/components/Header';
-import { Icon } from '@/components/Icon';
-import { PixelFrame } from '@/components/PixelFrame';
-import { RecentlyAdded } from '@/components/RecentlyAdded';
+import { createFileRoute, Link, Navigate, useNavigate } from '@tanstack/react-router';
+import logo from '@/assets/kashikoi-logo.webp';
+import { KoiCount } from '@/components/Fog';
+import { harborArt } from '@/components/Harbor';
+import { HomeShelves } from '@/components/HomeShelves';
+import { Mascot } from '@/components/Mascot';
+import { ReviewChip } from '@/components/ReviewChip';
 import { Screen } from '@/components/Screen';
 import { useDueCount } from '@/components/TabBar';
-import { Label } from '@/components/ui';
+import { IconButton, Tag } from '@/components/ui';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
-import { useNow } from '@/hooks/useNow';
 
 export const Route = createFileRoute('/_app/')({ component: HomeScreen });
 
 /**
- * Phone Home: the harbor hero scrolls away and its review row overlaps the dock's bottom edge. The row keeps one
- * height either way: red with the count when something is due, quiet with the next due day once nothing is, when she
- * holds up her catch. The desktop has no separate Home: the Library, with Recently added on top, is its home,
- * and the harbor lives in the harbor pane.
+ * The logo's top edge: just under the status bar in an installed web app, near the top in a browser tab. The
+ * HUD grows from here so the mascot always starts 36px below the logo, whatever the status bar's height.
+ */
+const logoTop = 'max(calc(env(safe-area-inset-top) - 2px), 8px)';
+
+/**
+ * A harbor strip under the status bar: logo and settings over the sky, the mascot on the deck beside the
+ * review chip, and the koi count (perfect runs) on the right. She holds up a koi once nothing is due.
+ */
+function Hud() {
+  const navigate = useNavigate();
+  const count = useDueCount();
+  const offline = settingsStore((state) => state.offlineMode);
+  return (
+    <div
+      className="pixelated relative shrink-0 overflow-hidden bg-no-repeat"
+      style={{
+        height: `calc(${logoTop} + 142px)`,
+        backgroundImage: `url(${harborArt('wide').src})`,
+        backgroundPosition: '58% 75%',
+        backgroundSize: 'auto 150%',
+      }}
+    >
+      <div
+        className="absolute inset-0"
+        style={{ background: 'linear-gradient(180deg,#000 0,#000a 38%,transparent 70%,#000 100%)' }}
+      />
+      <div className="absolute right-[14px] left-3 flex items-center gap-2" style={{ top: logoTop }}>
+        <img src={logo} alt="Kashi-Koi!" width={119} height={34} className="h-[34px] w-auto" />
+        {offline && (
+          <Link to="/settings" aria-label="Offline mode, open settings" className="ml-auto block">
+            <Tag fill={colors.slate}>Offline</Tag>
+          </Link>
+        )}
+        <span className={offline ? '' : 'ml-auto'}>
+          <IconButton
+            plain
+            name="settings"
+            size={36}
+            iconScale={0.67}
+            label="Settings"
+            onPress={() => navigate({ to: '/settings' })}
+          />
+        </span>
+      </div>
+      <div className="absolute -bottom-3 left-0">
+        <Mascot size={118} pose={count ? 'play' : 'catch'} />
+      </div>
+      <div className="absolute bottom-7 left-[104px]">
+        <ReviewChip />
+      </div>
+      <div className="absolute right-[14px] bottom-8">
+        <KoiCount />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Phone Home: the harbor HUD, then Recently added (a two-column grid) and the most played songs that aren't perfect.
+ * The desktop has no separate Home: the Library, headed by the same shelves, is its home.
  */
 function HomeScreen() {
-  const count = useDueCount();
-  const reviewList = useAvailableReviewList();
-  const now = useNow();
   if (useIsDesktop()) return <Navigate to="/library" replace />;
   return (
-    <Screen header={<TabHeader />}>
-      {/* The review row rides 26px over the hero's bottom edge, so she sits on the deck above it. */}
-      <HarborScene
-        className="h-[250px]"
-        covered={26}
-        left={26}
-        size={() => 240}
-        pose={count === 0 ? 'catch' : 'play'}
-      />
-      <div className="relative -mt-[26px] flex flex-col gap-[14px] px-4 pb-5">
-        <Link
-          to="/review"
-          aria-label="Open review list"
-          className="block transition-[filter] active:opacity-70 hover:brightness-110"
-        >
-          {count === 0 ? (
-            <PixelFrame
-              fill={colors.surface}
-              border="#363a5e"
-              contentClassName="flex h-[56px] items-center gap-[10px] pr-4 pl-[14px]"
-            >
-              <Icon name="check" color={colors.green} size={24} />
-              <Label pixel className="text-[24px] tracking-[0.5px]">
-                ALL CAUGHT UP
-              </Label>
-              <Label muted lines={1} className="ml-auto text-[13px]">
-                {nextDue(reviewList, now)}
-              </Label>
-            </PixelFrame>
-          ) : (
-            <PixelFrame
-              fill={colors.coralDeep}
-              border="#ff8f9b"
-              contentClassName="flex h-[56px] items-center gap-[10px] pr-[10px] pl-[14px]"
-            >
-              <Icon name="musicFilled" size={30} color={colors.cream} />
-              {/* A narrow phone drops the time so the title keeps its count. */}
-              <Label pixel lines={1} className="min-w-0 flex-1 text-[24px] tracking-[0.5px]">
-                REVIEW {count} {count === 1 ? 'LYRIC' : 'LYRICS'}
-              </Label>
-              <Label className="shrink-0 text-[13px] max-[359px]:hidden">{reviewTime}</Label>
-              <PixelFrame
-                fill={colors.coralSoft}
-                border={null}
-                contentClassName="flex h-10 w-10 items-center justify-center"
-              >
-                <Icon name="next" size={30} />
-              </PixelFrame>
-            </PixelFrame>
-          )}
-        </Link>
-        <RecentlyAdded rows={2} minTile={100} />
+    <Screen header={<Hud />}>
+      <div className="px-[14px] pb-4">
+        <HomeShelves added={6} played={5} columns={2} />
       </div>
     </Screen>
   );

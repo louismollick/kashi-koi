@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { browseLibrary, genreCounts, playedNotPerfect, type BrowseSource } from '../src/data/libraryBrowse';
+import { withSentences } from '../src/lyrics/sentences';
+import type { Album, Artist, Playlist, Song, SongLyrics } from '../src/types/domain';
+
+const song = (id: string, extra: Partial<Song> = {}): Song => ({
+  id,
+  title: id,
+  artist: 'Artist',
+  artistId: 'ar1',
+  album: 'Album',
+  albumId: 'al1',
+  duration: 200,
+  lyricsStatus: 'synced',
+  ...extra,
+});
+const album = (id: string, artistId = 'ar1'): Album => ({ id, title: id, artist: '', artistId, songCount: 0 });
+const artist = (id: string): Artist => ({ id, name: id });
+const playlist = (id: string, songIds: string[]): Playlist => ({ id, name: id, songIds });
+
+const songs = [
+  song('a', { albumId: 'al1', created: 1, playCount: 5, genres: ['J-Rock'] }),
+  song('b', { albumId: 'al1', created: 3, playCount: 1, genres: ['J-Pop'] }),
+  song('c', { albumId: 'al2', artistId: 'ar2', created: 2, playCount: 9, played: 50, genres: ['J-Pop', 'Anime'] }),
+];
+const source: BrowseSource = {
+  songs,
+  albums: [album('al1'), album('al2', 'ar2'), album('empty')],
+  artists: [artist('ar1'), artist('ar2')],
+  playlists: [{ playlist: playlist('p1', ['a', 'c']), songs: [songs[0]!, songs[2]!] }],
+};
+const ids = (items: ReturnType<typeof browseLibrary>) => items.map((item) => `${item.kind}:${item.id}`);
+
+test('Recents puts what was played from first, then everything else newest first', () => {
+  const items = browseLibrary(source, { kind: 'all', sort: 'recents', genre: null, recents: { 'album:al2': 100 } });
+  // al2 was played from; song c's own last play counts too; the rest follow by newest song added.
+  assert.deepEqual(ids(items).slice(0, 2), ['album:al2', 'song:c']);
+  assert.equal(items.length, 3 + 2 + 2 + 1, 'albums and artists without visible songs drop out');
+});
+
+test('Most played adds up an album, artist or playlist from its songs', () => {
+  const items = browseLibrary(source, { kind: 'albums', sort: 'played', genre: null, recents: {} });
+  assert.deepEqual(ids(items), ['album:al2', 'album:al1']);
+  const playlists = browseLibrary(source, { kind: 'playlists', sort: 'played', genre: null, recents: {} });
+  assert.deepEqual(playlists[0], { kind: 'playlist', id: 'p1', playlist: source.playlists[0]!.playlist, count: 2 });
+});
+
+test('A genre keeps its songs and the albums, artists and playlists holding them, counting only those', () => {
+  const items = browseLibrary(source, { kind: 'all', sort: 'name', genre: 'J-Pop', recents: {} });
+  assert.deepEqual(ids(items).sort(), [
+    'album:al1',
+    'album:al2',
+    'artist:ar1',
+    'artist:ar2',
+    'playlist:p1',
+    'song:b',
+    'song:c',
+  ]);
+  const al1 = items.find((item) => item.id === 'al1');
+  assert.equal(al1?.kind === 'album' && al1.count, 1);
+  assert.deepEqual(browseLibrary(source, { kind: 'albums', sort: 'name', genre: 'Vocaloid', recents: {} }), []);
+});
+
+test('Genre counts list the most common genre first', () => {
+  assert.deepEqual(genreCounts(songs), [
+    ['J-Pop', 2],
+    ['Anime', 1],
+    ['J-Rock', 1],
+  ]);
+});
+
+test('Played a lot, not perfect skips unplayed, unquizzable and fully cleared songs', () => {
+  const lyrics = (id: string): SongLyrics =>
+    withSentences({
+      songId: id,
+      fingerprint: id,
+      hasJapanese: true,
+      lines: [{ id: `${id}-l`, segments: [{ text: '夜の港' }], translation: 'Harbor at night' }],
+      timeline: [{ lineId: `${id}-l`, startMs: 0, endMs: 1000, translation: 'Harbor at night' }],
+      sentences: [],
+      sentenceTimeline: [],
+    });
+  const all = { a: lyrics('a'), b: lyrics('b'), c: lyrics('c') };
+  // c is the most played but fully cleared; b has the fewest plays.
+  const fog = { 'c-l': { state: 'clear' as const } };
+  assert.deepEqual(
+    playedNotPerfect(songs, all, fog, 5).map((song) => song.id),
+    ['a', 'b'],
+  );
+  assert.deepEqual(playedNotPerfect([song('x', { playCount: 3 })], {}, {}, 5), [], 'no lyrics, no quiz');
+});
+
+test('Artists group by album artist, so a compilation lists under its album artist', () => {
+  const compilation: BrowseSource = {
+    songs: [song('x', { albumId: 'va', artistId: 'guest' }), song('y', { albumId: 'va', artistId: 'other' })],
+    albums: [album('va', 'various')],
+    artists: [artist('various')],
+    playlists: [],
+  };
+  const items = browseLibrary(compilation, { kind: 'artists', sort: 'name', genre: null, recents: {} });
+  assert.deepEqual(items, [{ kind: 'artist', id: 'various', artist: artist('various'), count: 2, albums: 1 }]);
+});

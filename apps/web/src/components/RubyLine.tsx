@@ -1,6 +1,7 @@
 import { getLineText } from '@kashi-koi/core/store/libraryStore';
 import type { Line } from '@kashi-koi/core/types/domain';
 import { colors } from '@kashi-koi/design/tokens';
+import { cn } from '@/lib/cn';
 import { Label } from './ui';
 
 /**
@@ -61,8 +62,9 @@ export function RubyLine({
                   {segment.reading}
                 </rt>
               )}
+              {/* `whitespace-pre` keeps a lone space's width: each run is an inline-block, which would collapse it. */}
               <Label
-                className={highlighted ? 'font-bold' : 'font-medium'}
+                className={cn('whitespace-pre', highlighted ? 'font-bold' : 'font-medium')}
                 style={{
                   fontSize: size,
                   lineHeight: `${Math.round(size * 1.3)}px`,

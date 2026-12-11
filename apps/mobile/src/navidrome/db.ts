@@ -126,7 +126,11 @@ export async function saveLyricsResults(results: LyricsResult[]) {
 export async function savePlayed(songId: string, played: number) {
   const db = await database;
   await writeTransaction(db, async (tx) => {
-    await tx.runAsync("UPDATE songs SET data = json_set(data, '$.played', ?) WHERE id = ?", played, songId);
+    await tx.runAsync(
+      "UPDATE songs SET data = json_set(data, '$.played', ?, '$.playCount', COALESCE(json_extract(data, '$.playCount'), 0) + 1) WHERE id = ?",
+      played,
+      songId,
+    );
   });
 }
 

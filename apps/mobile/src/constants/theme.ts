@@ -4,9 +4,7 @@ export { colors, fonts, type FontRole };
 
 /** Font files for `useFonts`, keyed by the names `fonts` uses. */
 export const fontFiles = {
-  'MPLUSRounded1c-Regular': require('../../assets/fonts/MPLUSRounded1c-Regular.ttf'),
-  'MPLUSRounded1c-Medium': require('../../assets/fonts/MPLUSRounded1c-Medium.ttf'),
-  'MPLUSRounded1c-Bold': require('../../assets/fonts/MPLUSRounded1c-Bold.ttf'),
+  'DotGothic16-Regular': require('../../assets/fonts/DotGothic16-Regular.ttf'),
   'Jersey15-Regular': require('../../assets/fonts/Jersey15-Regular.ttf'),
 };
 

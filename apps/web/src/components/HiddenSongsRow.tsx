@@ -1,17 +1,23 @@
 import { useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
 import { settingsStore } from '@kashi-koi/core/store/settingsStore';
 import { colors } from '@kashi-koi/design/tokens';
+import { cn } from '@/lib/cn';
 import { Label } from './ui';
 
-/** Thin row that turns the library filters (synced, Japanese) off together, or back on. */
+/**
+ * Thin row that turns the library filters (synced, Japanese) off together, or back on. `inline` drops the row's
+ * full width and height, for the Library's sort bar.
+ */
 export function HiddenSongsRow({
   count,
   kind = 'songs',
   album = false,
+  inline = false,
 }: {
   count: number;
   kind?: 'songs' | 'albums' | 'artists' | 'playlists';
   album?: boolean;
+  inline?: boolean;
 }) {
   const filters = useLibraryFilters();
   if (!count) return null;
@@ -32,7 +38,7 @@ export function HiddenSongsRow({
         if (state.hideSongsWithoutSyncedLyrics === hiding) state.toggleHideSongsWithoutSyncedLyrics();
         if (state.hideSongsWithoutJapanese === hiding) state.toggleHideSongsWithoutJapanese();
       }}
-      className="flex min-h-11 w-full items-center border-b border-track text-left active:opacity-70"
+      className={cn('flex items-center text-left active:opacity-70', !inline && 'min-h-9 w-full')}
     >
       <Label muted className="text-[13px]">
         {description} ·{' '}

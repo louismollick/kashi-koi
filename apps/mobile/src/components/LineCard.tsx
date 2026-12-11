@@ -72,16 +72,16 @@ export function FuriganaLine({
 
 /**
  * The quiz sentence: every line, left-aligned so a clause split across lines reads as one thought. `current`
- * brightens the line being sung (-1 brightens all).
+ * brightens the line being sung (-1 brightens all); `size` is the text size.
  */
-export function SentenceLines({ lines, current = -1 }: { lines: Line[]; current?: number }) {
+export function SentenceLines({ lines, current = -1, size = 22 }: { lines: Line[]; current?: number; size?: number }) {
   return (
     <View style={{ gap: 4 }}>
       {lines.map((line, index) => (
         <FuriganaLine
           key={index}
           compact
-          size={22}
+          size={size}
           line={line}
           color={current < 0 || index === current ? colors.text : colors.muted}
         />

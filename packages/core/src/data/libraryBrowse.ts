@@ -1,0 +1,237 @@
+import { useMemo } from 'react';
+import { lyricsFog } from '../lyrics/fog';
+import { appStore, type RecentSource } from '../store/appStore';
+import { getPlaylistSongs, libraryStore } from '../store/libraryStore';
+import type { Album, Artist, LineFog, Playlist, Song, SongLyrics } from '../types/domain';
+import {
+  countedFilters,
+  getRecentlyAdded,
+  getVisibleLibrary,
+  getVisibleSongs,
+  useLibraryFilters,
+} from './libraryVisibility';
+
+/** The Library's type buttons. `all` mixes every kind in one list. */
+export const browseKinds = ['all', 'albums', 'artists', 'songs', 'playlists'] as const;
+export type BrowseKind = (typeof browseKinds)[number];
+
+/** The Library's sort menu, each in one fixed direction. */
+export const browseSorts = ['recents', 'added', 'played', 'name'] as const;
+export type BrowseSort = (typeof browseSorts)[number];
+export const browseSortLabels: Record<BrowseSort, string> = {
+  recents: 'Recents',
+  added: 'Recently added',
+  played: 'Most played',
+  name: 'A to Z',
+};
+
+/** One Library row. Albums, artists and playlists carry their visible song count. */
+export type BrowseItem =
+  | { kind: 'song'; id: string; song: Song }
+  | { kind: 'album'; id: string; album: Album; count: number }
+  | { kind: 'artist'; id: string; artist: Artist; count: number; albums: number }
+  | { kind: 'playlist'; id: string; playlist: Playlist; count: number };
+
+/** Songs, albums and artists already narrowed to what is visible (and matching the search). */
+export type BrowseSource = {
+  songs: Song[];
+  albums: Album[];
+  artists: Artist[];
+  /** Playlists with their visible songs, in server order. */
+  playlists: { playlist: Playlist; songs: Song[] }[];
+};
+
+/** Totals a group of songs needs for every sort: newest add, total plays, songs in the genre. */
+type Stats = { added: number; plays: number; count: number; albums: Set<string> };
+const emptyStats = (): Stats => ({ added: 0, plays: 0, count: 0, albums: new Set() });
+function add(stats: Stats, song: Song) {
+  stats.added = Math.max(stats.added, song.created ?? 0);
+  stats.plays += song.playCount ?? 0;
+  stats.count++;
+  stats.albums.add(song.albumId);
+}
+
+const sourceKey = (item: BrowseItem): RecentSource => `${item.kind}:${item.id}`;
+const nameOf = (item: BrowseItem) =>
+  item.kind === 'song'
+    ? item.song.title
+    : item.kind === 'album'
+      ? item.album.title
+      : item.kind === 'artist'
+        ? item.artist.name
+        : item.playlist.name;
+const collator = new Intl.Collator('ja', { numeric: true, sensitivity: 'base' });
+
+/**
+ * The Library list for a type, genre and sort. A genre keeps songs tagged with it, and albums, artists and playlists
+ * holding such a song; their counts then count only those songs. Recents puts what was played from most recently
+ * first (songs also count their own last play), then everything else newest first.
+ */
+export function browseLibrary(
+  source: BrowseSource,
+  {
+    kind,
+    sort,
+    genre,
+    recents,
+  }: { kind: BrowseKind; sort: BrowseSort; genre: string | null; recents: Record<string, number> },
+): BrowseItem[] {
+  const songs = genre ? source.songs.filter((song) => song.genres?.includes(genre)) : source.songs;
+  const byAlbum = new Map<string, Stats>(),
+    byArtist = new Map<string, Stats>();
+  // Artists are album artists (as on the artist page), so a compilation's tracks count toward "Various Artists".
+  const albumArtist = new Map(source.albums.map((album) => [album.id, album.artistId]));
+  for (const song of songs) {
+    if (!byAlbum.has(song.albumId)) byAlbum.set(song.albumId, emptyStats());
+    add(byAlbum.get(song.albumId)!, song);
+    const artistId = albumArtist.get(song.albumId) ?? song.artistId;
+    if (!byArtist.has(artistId)) byArtist.set(artistId, emptyStats());
+    add(byArtist.get(artistId)!, song);
+  }
+  const stats = new Map<string, Stats>();
+  const items: BrowseItem[] = [];
+  if (kind === 'all' || kind === 'songs')
+    for (const song of songs) {
+      items.push({ kind: 'song', id: song.id, song });
+      stats.set(`song:${song.id}`, {
+        added: song.created ?? 0,
+        plays: song.playCount ?? 0,
+        count: 1,
+        albums: new Set(),
+      });
+    }
+  if (kind === 'all' || kind === 'albums')
+    for (const album of source.albums) {
+      const group = byAlbum.get(album.id);
+      if (!group) continue;
+      items.push({ kind: 'album', id: album.id, album, count: group.count });
+      stats.set(`album:${album.id}`, group);
+    }
+  if (kind === 'all' || kind === 'artists')
+    for (const artist of source.artists) {
+      const group = byArtist.get(artist.id);
+      if (!group) continue;
+      items.push({ kind: 'artist', id: artist.id, artist, count: group.count, albums: group.albums.size });
+      stats.set(`artist:${artist.id}`, group);
+    }
+  if (kind === 'all' || kind === 'playlists')
+    for (const { playlist, songs: listed } of source.playlists) {
+      const group = emptyStats();
+      for (const song of listed) if (!genre || song.genres?.includes(genre)) add(group, song);
+      if (!group.count) continue;
+      items.push({ kind: 'playlist', id: playlist.id, playlist, count: group.count });
+      stats.set(`playlist:${playlist.id}`, group);
+    }
+  const recency = (item: BrowseItem) =>
+    Math.max(recents[sourceKey(item)] ?? 0, item.kind === 'song' ? (item.song.played ?? 0) : 0);
+  const added = (item: BrowseItem) => stats.get(sourceKey(item))?.added ?? 0;
+  const plays = (item: BrowseItem) => stats.get(sourceKey(item))?.plays ?? 0;
+  const byName = (a: BrowseItem, b: BrowseItem) => collator.compare(nameOf(a), nameOf(b));
+  const compare: Record<BrowseSort, (a: BrowseItem, b: BrowseItem) => number> = {
+    recents: (a, b) => recency(b) - recency(a) || added(b) - added(a) || byName(a, b),
+    added: (a, b) => added(b) - added(a) || byName(a, b),
+    played: (a, b) => plays(b) - plays(a) || byName(a, b),
+    name: byName,
+  };
+  return items.sort(compare[sort]);
+}
+
+/** Genres across the visible songs with how many songs carry each, most common first. */
+export function genreCounts(songs: Song[]): [genre: string, songs: number][] {
+  const counts = new Map<string, number>();
+  for (const song of songs) for (const genre of song.genres ?? []) counts.set(genre, (counts.get(genre) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0]));
+}
+
+/**
+ * Home's "Played a lot, not perfect": songs you have played that the quiz can ask about and that aren't fully
+ * cleared, most played first. Songs without a quiz (no translated sentences) can never clear, so they're left out.
+ */
+export function playedNotPerfect(
+  songs: Song[],
+  lyrics: Record<string, SongLyrics | undefined>,
+  fog: Record<string, LineFog>,
+  limit: number,
+) {
+  const picked: Song[] = [];
+  const played = songs
+    .filter((song) => (song.playCount ?? 0) > 0)
+    .sort((a, b) => (b.playCount ?? 0) - (a.playCount ?? 0) || (b.played ?? 0) - (a.played ?? 0));
+  for (const song of played) {
+    if (picked.length >= limit) break;
+    const songLyrics = lyrics[song.id];
+    if (!songLyrics) continue;
+    // Tiles, not the rounded percent: one fogged line in a long song can still round to 100%.
+    if (lyricsFog(songLyrics, fog).tiles.some((tile) => tile !== 'clear')) picked.push(song);
+  }
+  return picked;
+}
+
+/**
+ * Everything the Library screen lists: the rows for a search, type, sort and genre; the genres to pick from (across
+ * the visible matches); and how many matching songs (or, on Playlists, playlists) the lyric filters hide.
+ */
+export function useLibraryBrowse({
+  query,
+  kind,
+  sort,
+  genre,
+}: {
+  query: string;
+  kind: BrowseKind;
+  sort: BrowseSort;
+  genre: string | null;
+}) {
+  const songs = libraryStore((state) => state.songs),
+    albums = libraryStore((state) => state.albums),
+    artists = libraryStore((state) => state.artists),
+    playlists = libraryStore((state) => state.playlists);
+  const recents = appStore((state) => state.recents);
+  const filters = useLibraryFilters();
+  // Visibility reads each song's lyrics, which only change with `songs`, so this recomputes with the library,
+  // filters or search.
+  const { source, genres, hidden } = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const matching = needle
+      ? songs.filter((song) => `${song.title} ${song.artist} ${song.album}`.toLowerCase().includes(needle))
+      : songs;
+    const visible = getVisibleLibrary(filters, { songs: matching, albums, artists });
+    const counted = countedFilters(filters);
+    // Playlists match by name; their songs go through the same filters.
+    const named = playlists
+      .filter((playlist) => playlist.name.toLowerCase().includes(needle))
+      .map((playlist) => ({ playlist, all: getPlaylistSongs(playlist.id) }));
+    const source: BrowseSource = {
+      ...visible,
+      playlists: named.map(({ playlist, all }) => ({ playlist, songs: getVisibleSongs(all, filters) })),
+    };
+    return {
+      source,
+      genres: genreCounts(visible.songs),
+      hidden: {
+        songs: matching.length - getVisibleSongs(matching, counted).length,
+        // Empty playlists, or ones whose songs all left the library, aren't hidden by a filter, so they don't count.
+        playlists: named.filter(({ all }) => all.length > 0 && !getVisibleSongs(all, counted).length).length,
+      },
+    };
+  }, [songs, albums, artists, playlists, filters, query]);
+  const items = useMemo(
+    () => browseLibrary(source, { kind, sort, genre, recents }),
+    [source, kind, sort, genre, recents],
+  );
+  // The Playlists list counts whole hidden playlists, since a playlist's name can match where its songs don't.
+  return { items, genres, hidden: kind === 'playlists' ? hidden.playlists : hidden.songs };
+}
+
+/** Home's two shelves: the newest visible songs, and the most played ones not yet perfect. */
+export function useHomeShelves({ added, played }: { added: number; played: number }) {
+  const songs = libraryStore((state) => state.songs),
+    lyrics = libraryStore((state) => state.lyrics);
+  const fog = appStore((state) => state.fog);
+  const filters = useLibraryFilters();
+  const visible = useMemo(() => getVisibleSongs(songs, filters), [songs, filters]);
+  return {
+    recentlyAdded: useMemo(() => getRecentlyAdded(filters, added, visible), [filters, added, visible]),
+    playedNotPerfect: useMemo(() => playedNotPerfect(visible, lyrics, fog, played), [visible, lyrics, fog, played]),
+  };
+}

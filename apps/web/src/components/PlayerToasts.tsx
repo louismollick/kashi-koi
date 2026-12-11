@@ -19,7 +19,7 @@ export function AddedToast() {
         onPress={() => appStore.getState().undoLostMark()}
       >
         <Label pixel className="text-[18px]" style={{ color: colors.cream }}>
-          UNDO
+          Undo
         </Label>
       </Button>
     </PixelFrame>

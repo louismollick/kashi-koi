@@ -35,7 +35,7 @@ const AUTOPLAY_PREVIEW = 20;
 function Heading({ title, onClear }: { title: string; onClear?: () => void }) {
   return (
     <div className="flex items-center pt-5 pb-1">
-      <Label muted pixel className="flex-1 text-[17px] tracking-[1px]">
+      <Label pixel className="flex-1 text-[22px]" style={{ color: colors.lavender }}>
         {title}
       </Label>
       {onClear && (
@@ -120,7 +120,7 @@ export function UpNext() {
   };
   return (
     <div className="px-4 pb-8">
-      {queued > 0 && <Heading title="UP NEXT" onClear={() => appStore.getState().clearUpNext()} />}
+      {queued > 0 && <Heading title="Up next" onClear={() => appStore.getState().clearUpNext()} />}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={reorder}>
         <SortableContext items={upNext.map(rowKey)} strategy={verticalListSortingStrategy}>
           {upNext.map((row) => (
@@ -130,7 +130,7 @@ export function UpNext() {
       </DndContext>
       {autoplayRows.length > 0 && (
         <>
-          <Heading title="AUTOPLAY" />
+          <Heading title="Autoplay" />
           {autoplayRows.map((row) => (
             <SongRow
               key={row.song.id}
