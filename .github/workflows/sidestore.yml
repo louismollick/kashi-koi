@@ -26,11 +26,10 @@ on:
       - 'package-lock.json'
       - 'scripts/build-sidestore-ipa.sh'
       - '.github/workflows/sidestore.yml'
+  # Not pull_request_target: GitHub blocks it on public repos by default. pull_request skips
+  # PRs with merge conflicts, so a conflicted PR closed unmerged or unlabeled keeps its release.
   pull_request:
-    types: [labeled, synchronize, reopened]
-  # Cleanup runs base-branch code only, and unlike pull_request it still fires on conflicted PRs.
-  pull_request_target:
-    types: [unlabeled, closed]
+    types: [labeled, unlabeled, synchronize, reopened, closed]
 
 permissions:
   contents: write
@@ -178,8 +177,10 @@ jobs:
 
   cleanup:
     if: >-
-      github.event_name == 'pull_request_target' &&
-      (github.event.action == 'closed' || github.event.label.name == 'ios-build')
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action == 'closed' ||
+       (github.event.action == 'unlabeled' && github.event.label.name == 'ios-build'))
     runs-on: ubuntu-latest
     concurrency:
       group: sidestore-${{ github.event.pull_request.number }}
