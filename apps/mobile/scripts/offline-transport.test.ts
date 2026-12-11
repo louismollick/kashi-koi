@@ -214,7 +214,7 @@ test('ancillary error messages do not block resuming a loaded song', async (t) =
   status(0);
   await Promise.resolve();
   for (const playbackError of [
-    'Could not save Recently played',
+    'Could not save play history',
     'Could not scrobble this song',
     'Could not announce this song to the server',
   ]) {

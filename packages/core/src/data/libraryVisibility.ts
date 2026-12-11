@@ -73,11 +73,20 @@ export function getVisibleLibrary(
   return { songs: visibleSongs, albums: visibleAlbums, artists: visibleArtists };
 }
 
-/** Fill the short Home shortcut list with the newest visible songs on the server. */
+/**
+ * Fill the short Home shortcut list with the newest visible songs on the server. Songs scanned together, like a
+ * whole album, keep album and track order.
+ */
 export function getRecentlyAdded(filters: LibraryFilters, limit: number, source = libraryStore.getState().songs) {
   return getVisibleSongs(source, filters)
     .filter((song) => song.created)
-    .sort((a, b) => b.created! - a.created!)
+    .sort(
+      (a, b) =>
+        b.created! - a.created! ||
+        a.albumId.localeCompare(b.albumId) ||
+        (a.disc ?? 0) - (b.disc ?? 0) ||
+        (a.track ?? 0) - (b.track ?? 0),
+    )
     .slice(0, limit);
 }
 

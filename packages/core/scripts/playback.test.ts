@@ -70,7 +70,7 @@ test('going offline keeps, reloads or releases the loaded song', () => {
   assert.equal(offlineSwitch(song, playbackSource(song).uri), 'keep');
 });
 
-test('recordPlayed marks Recently played, saves it and scrobbles unless offline', async (t) => {
+test('recordPlayed marks the play time, saves it and scrobbles unless offline', async (t) => {
   const saved: [string, number][] = [],
     urls: string[] = [];
   setLibraryDb(
@@ -97,7 +97,7 @@ test('recordPlayed marks Recently played, saves it and scrobbles unless offline'
   assert.equal(urls.length, 1);
 });
 
-test('a failed played save reports Recently played, and a failed now-playing scrobble reports the server', async (t) => {
+test('a failed played save reports play history, and a failed now-playing scrobble reports the server', async (t) => {
   setLibraryDb(
     fakeLibraryDb({
       savePlayed: async () => {
@@ -110,7 +110,7 @@ test('a failed played save reports Recently played, and a failed now-playing scr
   });
   recordPlayed(song);
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(appStore.getState().playbackError, 'Could not save Recently played');
+  assert.equal(appStore.getState().playbackError, 'Could not save play history');
   announceNowPlaying(song);
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(appStore.getState().playbackError, 'Could not announce this song to the server');
