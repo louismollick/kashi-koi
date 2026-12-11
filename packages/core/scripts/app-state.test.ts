@@ -660,6 +660,20 @@ test('learning state survives hydration while playback stays transient, and rese
   assert.equal(settingsStore.getState().translationPrompted, false);
 });
 
+test('a song with an intro starts before its first line, as playback will report', () => {
+  const lyrics = getLyrics('dawn');
+  libraryStore.getState().setLyricsResult('dawn', 'synced', {
+    ...lyrics,
+    timeline: [{ ...lyrics.timeline[0]!, startMs: 1000, endMs: 3000 }, ...lyrics.timeline.slice(1)],
+  });
+  appStore.getState().startSong('dawn');
+  assert.equal(appStore.getState().lineIndex, -1);
+  appStore.getState().updatePlayback(0, 238000, true);
+  assert.equal(appStore.getState().lineIndex, -1);
+  appStore.getState().restartRun();
+  assert.equal(appStore.getState().lineIndex, -1);
+});
+
 test('a lost mark between occurrences still marks the current Japanese line', () => {
   const lyrics = getLyrics('dawn');
   libraryStore.getState().setLyricsResult('dawn', 'synced', {

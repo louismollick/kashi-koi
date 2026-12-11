@@ -90,3 +90,23 @@
     opacity: 0.25;
   }
 }
+
+/* The app's first frame after the loading screen (routes/__root.tsx). */
+@keyframes app-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Screen changes cross-fade: router.ts starts a view transition whenever the path changes. Short, like iOS tabs. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}

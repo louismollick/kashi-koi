@@ -1,11 +1,39 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useState } from 'react';
+import Animated, { Easing, SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font } from '@/constants/theme';
 import { PixelFrame } from './PixelFrame';
 import { Icon } from './Icon';
 import type { ComponentProps, ReactNode } from 'react';
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
+
+/** The panel's rise as a sheet screen fades in: short, and easing out so it settles rather than stops. */
+const sheetIn = SlideInDown.duration(220).easing(Easing.out(Easing.cubic));
+
+/**
+ * A bottom sheet screen (song menu, downloads, breakdown, edit line): the scrim, which closes it, over the screen
+ * below, then the panel. The screen fades in (`transparentModal` in the root layout) while the panel slides up, so
+ * the scrim never sweeps up the screen with a hard edge.
+ */
+export function Sheet({
+  onClose,
+  style,
+  children,
+}: {
+  onClose: () => void;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  return (
+    <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim }}>
+      <Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={onClose} style={{ flex: 1 }} />
+      <Animated.View entering={sheetIn} style={style}>
+        {children}
+      </Animated.View>
+    </View>
+  );
+}
 
 /**
  * All app text. Rounded body type by default; `pixel` switches to the pixel face for titles, numbers and short labels.

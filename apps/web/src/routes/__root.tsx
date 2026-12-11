@@ -18,5 +18,10 @@ export const Route = createRootRoute({
 
 function Root() {
   useSessionLifecycle();
-  return <Outlet />;
+  // Fades up from the loading screen's black, so art still loading in the first frames never pops in.
+  return (
+    <div className="h-full motion-safe:animate-[app-in_250ms_ease-out]">
+      <Outlet />
+    </div>
+  );
 }

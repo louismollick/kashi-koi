@@ -54,8 +54,8 @@ function QuickTile({ song, queue }: { song: Song; queue: string[] }) {
 
 /**
  * Home's shelves, also heading the desktop Library: Recently added as a grid of `added` quick tiles in `columns`
- * columns, then the `played` most played songs that aren't perfect yet. While the first sync runs, the progress line
- * sits on top and the shelves fill in as songs arrive.
+ * columns, then the `played` most played songs that aren't perfect yet. While the first sync or lyrics scan leaves
+ * both empty, the progress line stands in for them.
  */
 export function HomeShelves({
   added,
@@ -70,15 +70,15 @@ export function HomeShelves({
   showProgress?: boolean;
 }) {
   const shelves = useHomeShelves({ added, played });
-  const progress = libraryStore((state) => state.progress),
-    empty = libraryStore((state) => state.songs.length === 0);
+  const progress = libraryStore((state) => state.progress);
   const recentIds = shelves.recentlyAdded.map((song) => song.id),
     playedIds = shelves.playedNotPerfect.map((song) => song.id);
   return (
     <div>
-      {showProgress && progress && (
+      {/* Only in place of the shelves: above them, the routine sync at launch would push them down, then back. */}
+      {showProgress && progress && !shelves.recentlyAdded.length && !shelves.playedNotPerfect.length && (
         <span className="flex items-center gap-2 pt-[10px]">
-          {empty && <PixelSpinner color={colors.lavender} />}
+          <PixelSpinner color={colors.lavender} />
           <Label className="text-sm" style={{ color: colors.dim }}>
             {progress.kind === 'sync' ? 'Syncing library' : 'Checking lyrics'}… {progress.completed.toLocaleString()} /{' '}
             {progress.total.toLocaleString()}

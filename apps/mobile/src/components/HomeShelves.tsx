@@ -62,12 +62,11 @@ function QuickTile({ song, queue }: { song: Song; queue: string[] }) {
 
 /**
  * Home's shelves: Recently added as a two-column grid of six quick tiles, then the five most played songs that aren't
- * perfect yet. While the first sync runs, the progress line sits on top and the shelves fill in as songs arrive.
+ * perfect yet. While the first sync or lyrics scan leaves both empty, the progress line stands in for them.
  */
 export function HomeShelves() {
   const { recentlyAdded, playedNotPerfect } = useHomeShelves({ added: 6, played: 5 });
-  const progress = libraryStore((state) => state.progress),
-    empty = libraryStore((state) => state.songs.length === 0);
+  const progress = libraryStore((state) => state.progress);
   const recentIds = recentlyAdded.map((song) => song.id),
     playedIds = playedNotPerfect.map((song) => song.id);
   const pairs = Array.from({ length: Math.ceil(recentlyAdded.length / 2) }, (_, row) =>
@@ -75,9 +74,10 @@ export function HomeShelves() {
   );
   return (
     <View style={{ paddingHorizontal: 14, paddingBottom: 16 }}>
-      {progress && (
+      {/* Only in place of the shelves: above them, the routine sync at launch would push them down, then back. */}
+      {progress && !recentlyAdded.length && !playedNotPerfect.length && (
         <View style={[styles.row, { gap: 8, paddingTop: 10 }]}>
-          {empty && <PixelSpinner />}
+          <PixelSpinner />
           <Label style={{ fontSize: 14, color: colors.dim }}>
             {progress.kind === 'sync' ? 'Syncing library' : 'Checking lyrics'}… {progress.completed.toLocaleString()} /{' '}
             {progress.total.toLocaleString()}

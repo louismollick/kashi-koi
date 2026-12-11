@@ -27,6 +27,7 @@ import { loadSession, sessionStore } from '@kashi-koi/core/navidrome/session';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useFonts } from 'expo-font';
 import { colors, fontFiles } from '@/constants/theme';
 import { BootScreen } from '@/components/BootScreen';
@@ -49,10 +50,11 @@ const navigationTheme = {
   colors: { ...DarkTheme.colors, background: colors.bg, card: colors.header, text: colors.text },
 };
 
-/** Sheets that keep the screen below visible behind a scrim. */
+/** Sheets that keep the screen below visible behind a scrim. The scrim fades in; `Sheet` slides the panel up. */
 const transparentModal = {
   presentation: 'transparentModal',
-  animation: 'slide_from_bottom',
+  animation: 'fade',
+  animationDuration: 200,
   contentStyle: { backgroundColor: 'transparent' },
 } as const;
 
@@ -140,45 +142,48 @@ export default function RootLayout() {
   // The logo and spinner, never a blank screen, until the saved state, fonts and audio are ready.
   if (!ready || (!fontsLoaded && !fontError) || (session && transportReady !== session)) return <BootScreen />;
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider value={navigationTheme}>
-        <StatusBar style="light" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-          <Stack.Protected guard={!session}>
-            <Stack.Screen name="login" />
-          </Stack.Protected>
-          <Stack.Protected guard={!!session}>
-            <Stack.Screen name="(tabs)" />
-            {/* Swipe-to-dismiss can't start over the PlayerBar, so its scrub line gets horizontal drags. */}
-            <Stack.Screen
-              name="player"
-              dangerouslySingular
-              options={{
-                animation: 'slide_from_bottom',
-                gestureDirection: 'vertical',
-                gestureResponseDistance: { bottom: height - 150 },
-              }}
-            />
-            <Stack.Screen
-              name="full-player"
-              options={{
-                animation: 'slide_from_bottom',
-                gestureDirection: 'vertical',
-                gestureResponseDistance: { bottom: height - 150 },
-              }}
-            />
-            <Stack.Screen
-              name="clip-review"
-              options={{ animation: 'slide_from_bottom', gestureDirection: 'vertical' }}
-            />
-            <Stack.Screen name="edit-line" options={transparentModal} />
-            <Stack.Screen name="breakdown" options={transparentModal} />
-            <Stack.Screen name="download" options={transparentModal} />
-            <Stack.Screen name="song-menu" options={transparentModal} />
-            <Stack.Screen name="settings" />
-          </Stack.Protected>
-        </Stack>
-      </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
+      {/* Fades up from the loading screen's black, so art still decoding in the first frame never pops in. */}
+      <Animated.View entering={FadeIn.duration(250)} style={{ flex: 1 }}>
+        <ThemeProvider value={navigationTheme}>
+          <StatusBar style="light" />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+            <Stack.Protected guard={!session}>
+              <Stack.Screen name="login" />
+            </Stack.Protected>
+            <Stack.Protected guard={!!session}>
+              <Stack.Screen name="(tabs)" />
+              {/* Swipe-to-dismiss can't start over the PlayerBar, so its scrub line gets horizontal drags. */}
+              <Stack.Screen
+                name="player"
+                dangerouslySingular
+                options={{
+                  animation: 'slide_from_bottom',
+                  gestureDirection: 'vertical',
+                  gestureResponseDistance: { bottom: height - 150 },
+                }}
+              />
+              <Stack.Screen
+                name="full-player"
+                options={{
+                  animation: 'slide_from_bottom',
+                  gestureDirection: 'vertical',
+                  gestureResponseDistance: { bottom: height - 150 },
+                }}
+              />
+              <Stack.Screen
+                name="clip-review"
+                options={{ animation: 'slide_from_bottom', gestureDirection: 'vertical' }}
+              />
+              <Stack.Screen name="edit-line" options={transparentModal} />
+              <Stack.Screen name="breakdown" options={transparentModal} />
+              <Stack.Screen name="download" options={transparentModal} />
+              <Stack.Screen name="song-menu" options={transparentModal} />
+              <Stack.Screen name="settings" />
+            </Stack.Protected>
+          </Stack>
+        </ThemeProvider>
+      </Animated.View>
     </GestureHandlerRootView>
   );
 }

@@ -205,6 +205,12 @@ const emptyPlayback = { songId: null, queue: [], queueIndex: -1, autoplay: [], r
 /** Played songs kept for Previous; older ones drop off so the saved queue stays small. */
 const PLAYED_HISTORY = 100;
 
+/** The line playing at the very start of a song: -1 (the intro) unless its first line starts at 0. 0 without lyrics. */
+function firstLineIndex(songId: string | null) {
+  const timeline = songId ? getLyrics(songId).timeline : [];
+  return timeline.length ? currentOccurrence(timeline, 0) : 0;
+}
+
 /** Start another queued play without rebuilding the queue or autoplay. Only the automatic replay keeps Repeat song. */
 function playQueueSong(songId: string, queueIndex: number, repeat = false) {
   const state = appStore.getState(),
@@ -215,7 +221,8 @@ function playQueueSong(songId: string, queueIndex: number, repeat = false) {
     ...(dropped ? { queue: state.queue.slice(dropped) } : {}),
     queueIndex: queueIndex - dropped,
     ...(repeat ? {} : { repeatSongId: null }),
-    lineIndex: 0,
+    // Where playback will report it is, so the player doesn't show the first line as current for a frame.
+    lineIndex: firstLineIndex(songId),
     positionMs: 0,
     durationMs: getSong(songId)!.duration * 1000,
     playbackError: null,
@@ -466,7 +473,7 @@ export const appStore = create<AppState>()(
         }),
       restartRun: () => {
         clearAnswerWait(true);
-        set({ lineIndex: 0, positionMs: 0, run: newRun(), runEnd: null });
+        set({ lineIndex: firstLineIndex(get().songId), positionMs: 0, run: newRun(), runEnd: null });
         if (!get().clipPlayback) transport.seek(0);
         get().setPlaying(true);
       },
