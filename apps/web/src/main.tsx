@@ -20,7 +20,10 @@ if (!root) throw new Error('Missing #root');
  * iOS app: a font that fails or stalls falls back rather than holding the loading screen.
  */
 const fonts = Promise.race([
-  Promise.all([document.fonts.load("15px 'DotGothic16'"), document.fonts.load("16px 'Jersey 15'")]).catch(() => {}),
+  // The kana sample pulls DotGothic16's kana subset too, not just Latin, for Japanese titles and lyrics.
+  Promise.all([document.fonts.load("15px 'DotGothic16'", 'aあア'), document.fonts.load("16px 'Jersey 15'")]).catch(
+    () => {},
+  ),
   new Promise((resolve) => setTimeout(resolve, 2000)),
 ]);
 

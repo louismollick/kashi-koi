@@ -347,7 +347,7 @@ test('a no-lyrics song starts safely in listen and quiz modes with working trans
     appStore.getState().startSong(song.id);
     assert.equal(appStore.getState().songId, song.id);
     assert.equal(appStore.getState().playing, true);
-    assert.equal(appStore.getState().lineIndex, 0);
+    assert.equal(appStore.getState().lineIndex, -1);
     assert.equal(appStore.getState().quizToggle, false);
     const before = appStore.getState().reviewList;
     appStore.getState().jumpToLine(-1);
@@ -355,7 +355,7 @@ test('a no-lyrics song starts safely in listen and quiz modes with working trans
     appStore.getState().answer(correctAnswer());
     appStore.getState().addLostMark();
     appStore.getState().advanceLine();
-    assert.equal(appStore.getState().lineIndex, 0);
+    assert.equal(appStore.getState().lineIndex, -1);
     assert.equal(appStore.getState().runEnd, null);
     assert.deepEqual(appStore.getState().run.answers, {});
     assert.deepEqual(appStore.getState().reviewList, before);

@@ -205,11 +205,8 @@ const emptyPlayback = { songId: null, queue: [], queueIndex: -1, autoplay: [], r
 /** Played songs kept for Previous; older ones drop off so the saved queue stays small. */
 const PLAYED_HISTORY = 100;
 
-/** The line playing at the very start of a song: -1 (the intro) unless its first line starts at 0. 0 without lyrics. */
-function firstLineIndex(songId: string | null) {
-  const timeline = songId ? getLyrics(songId).timeline : [];
-  return timeline.length ? currentOccurrence(timeline, 0) : 0;
-}
+/** The line playing at the very start of a song, as playback will report it: -1 (the intro) unless a line starts at 0. */
+const firstLineIndex = (songId: string | null) => currentOccurrence(getLyrics(songId).timeline, 0);
 
 /** Start another queued play without rebuilding the queue or autoplay. Only the automatic replay keeps Repeat song. */
 function playQueueSong(songId: string, queueIndex: number, repeat = false) {
