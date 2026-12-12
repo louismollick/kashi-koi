@@ -58,6 +58,8 @@ function VolumeControl() {
   const [open, setOpen] = useState(false);
   const hideTimer = useRef<number | undefined>(undefined);
   const group = useRef<HTMLFieldSetElement>(null);
+  // Only a mouse counts as hovering: on touch, :hover sticks to the last tap and would keep the slider out for good.
+  const mouseOver = useRef(false);
   const show = () => {
     window.clearTimeout(hideTimer.current);
     setOpen(true);
@@ -66,7 +68,7 @@ function VolumeControl() {
     window.clearTimeout(hideTimer.current);
     // It stays out while the pointer is still over it or keyboard focus is inside.
     hideTimer.current = window.setTimeout(() => {
-      if (!group.current?.matches(':hover') && !group.current?.querySelector(':focus-visible')) setOpen(false);
+      if (!mouseOver.current && !group.current?.querySelector(':focus-visible')) setOpen(false);
     }, VOLUME_HIDE_MS);
   };
   useEffect(() => () => window.clearTimeout(hideTimer.current), []);
@@ -80,8 +82,14 @@ function VolumeControl() {
       ref={group}
       aria-label="Volume"
       className="flex shrink-0 flex-row-reverse items-center"
-      onPointerEnter={show}
-      onPointerLeave={hideSoon}
+      onPointerEnter={(event) => {
+        mouseOver.current = event.pointerType === 'mouse';
+        show();
+      }}
+      onPointerLeave={() => {
+        mouseOver.current = false;
+        hideSoon();
+      }}
       onFocus={show}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) hideSoon();
