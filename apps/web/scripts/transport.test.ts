@@ -157,7 +157,7 @@ beforeEach(async () => {
   await resetAppState();
   libraryStore.getState().setLibrary({ songs, albums, artists, lyrics: songLyrics });
   sessionStore.setState({ session: credentials });
-  settingsStore.setState({ playbackRate: 1, volume: 1, answerTime: null, offlineMode: false });
+  settingsStore.setState({ playbackRate: 1, volume: 1, muted: false, answerTime: null, offlineMode: false });
 });
 afterEach(() => {
   dispose?.();
@@ -181,11 +181,20 @@ test('a song streams from Navidrome, silently when muted, with pitch kept at the
   assert.equal(audio.playbackRate, 0.5);
 });
 
-test('the saved volume applies on install and follows the setting', () => {
-  settingsStore.setState({ volume: 0.4 });
+test('the saved volume and mute apply on install, follow the settings, and unmute to the saved level', () => {
+  settingsStore.setState({ volume: 0.4, muted: true });
   const { audio } = setup();
+  assert.equal(audio.volume, 0);
+  settingsStore.getState().toggleMute();
   assert.equal(audio.volume, 0.4);
+  settingsStore.getState().toggleMute();
+  assert.equal(audio.volume, 0);
+  // Moving the slider unmutes.
   settingsStore.getState().setVolume(1.5);
+  assert.equal(audio.volume, 1);
+  // Dragged to silence, Unmute goes to full volume.
+  settingsStore.getState().setVolume(0);
+  settingsStore.getState().toggleMute();
   assert.equal(audio.volume, 1);
 });
 

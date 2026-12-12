@@ -100,7 +100,11 @@ export function installWebTransport({ audio, session, clock, muted = false }: Tr
   audio.preload = 'auto';
   audio.preservesPitch = true;
   audio.muted = muted;
-  audio.volume = settingsStore.getState().volume;
+  const applyVolume = () => {
+    const { volume, muted: silenced } = settingsStore.getState();
+    audio.volume = silenced ? 0 : volume;
+  };
+  applyVolume();
   let song: Song | null = null,
     sourceUri: string | null = null,
     failed = false,
@@ -407,7 +411,7 @@ export function installWebTransport({ audio, session, clock, muted = false }: Tr
   // Speed and volume apply at once. Going offline must release a streamed song with nothing downloaded.
   const unsubscribeSettings = settingsStore.subscribe((settings, previous) => {
     if (settings.playbackRate !== previous.playbackRate) applyRate();
-    if (settings.volume !== previous.volume) audio.volume = settings.volume;
+    if (settings.volume !== previous.volume || settings.muted !== previous.muted) applyVolume();
     if (!settings.offlineMode || previous.offlineMode || !song) return;
     const state = appStore.getState();
     const action = offlineSwitch(song, sourceUri);
