@@ -8,26 +8,54 @@ import { IconButton, Label, PixelToggle } from './ui';
 /** Shown wherever a song has no translations: web has no on-device translation, only song analyses. */
 export const noAnalysis = 'No song analysis yet';
 
-/** "Quiz" and its switch. Off and disabled until the song has an analysis to quiz from. */
-export function QuizSwitch({ song }: { song: Song }) {
+/**
+ * "Quiz" and its switch. Off and disabled until the song has an analysis to quiz from. With `compactBelow`, inside a
+ * narrow `@container` (under 540px, the desktop transport in a small window) the switch goes and the word itself is
+ * the toggle: lavender when off, gold when on.
+ */
+export function QuizSwitch({ song, compactBelow = false }: { song: Song; compactBelow?: boolean }) {
   const quizToggle = appStore((state) => state.quizToggle);
   // Re-render when the analysis lands, so the switch enables itself.
   libraryStore((state) => state.lyrics[song.id]);
   const quizzable = hasTranslations(song.id);
+  const label = quizzable ? 'Quiz toggle' : `Quiz toggle, ${noAnalysis.toLowerCase()}`;
+  const toggle = () => appStore.getState().setQuizToggle(!quizToggle);
   // A <label> around the switch makes clicking "Quiz" toggle it too.
-  return (
+  const full = (
     // biome-ignore lint/a11y/noLabelWithoutControl: the control is PixelToggle's switch button.
-    <label className="flex cursor-pointer items-center gap-2" title="Quiz mode (Q)">
+    <label
+      className={
+        compactBelow
+          ? 'flex cursor-pointer items-center gap-2 @max-[540px]:hidden'
+          : 'flex cursor-pointer items-center gap-2'
+      }
+      title="Quiz mode (Q)"
+    >
       <Label pixel className="text-[20px]" style={{ color: quizToggle ? colors.text : colors.lavender }}>
         Quiz
       </Label>
-      <PixelToggle
-        disabled={!quizzable}
-        label={quizzable ? 'Quiz toggle' : `Quiz toggle, ${noAnalysis.toLowerCase()}`}
-        on={quizToggle}
-        onPress={() => appStore.getState().setQuizToggle(!quizToggle)}
-      />
+      <PixelToggle disabled={!quizzable} label={label} on={quizToggle} onPress={toggle} />
     </label>
+  );
+  if (!compactBelow) return full;
+  return (
+    <>
+      {full}
+      <button
+        type="button"
+        role="switch"
+        aria-checked={quizToggle}
+        aria-label={label}
+        title="Quiz mode (Q)"
+        disabled={!quizzable}
+        onClick={toggle}
+        className="hidden shrink-0 transition-[filter] enabled:hover:brightness-125 disabled:opacity-45 @max-[540px]:block"
+      >
+        <Label pixel className="text-[20px]" style={{ color: quizToggle ? colors.combo : colors.lavender }}>
+          Quiz
+        </Label>
+      </button>
+    </>
   );
 }
 

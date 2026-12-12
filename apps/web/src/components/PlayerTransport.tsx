@@ -4,7 +4,7 @@ import { settingsStore } from '@kashi-koi/core/store/settingsStore';
 import type { Song } from '@kashi-koi/core/types/domain';
 import { colors } from '@kashi-koi/design/tokens';
 import { useLocation } from '@tanstack/react-router';
-import type { PointerEvent } from 'react';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { queueStore, toggleQueue } from '@/lib/panels';
 import { Icon } from './Icon';
 import { PixelFrame } from './PixelFrame';
@@ -44,56 +44,98 @@ function TranslateToggle({ size }: { size: number }) {
 
 /** Arrow keys on the focused volume slider step this far. */
 const VOLUME_STEP = 0.1;
+/** How long the volume slider stays out after the pointer (or focus) leaves the speaker. */
+const VOLUME_HIDE_MS = 2000;
+/** The level Unmute goes back to: the last volume above zero, kept across remounts of the transport. */
+let lastAudible = 1;
 
 /**
- * Desktop volume: a speaker and a short coral line. Click or drag sets the volume as you go, arrow keys step it.
- * The speaker dims at zero.
+ * Desktop volume: a speaker that mutes and unmutes, and a short coral slider. The slider slides out to the speaker's
+ * left (so the speaker stays under the pointer) while the pointer or keyboard focus is on either, and tucks away again
+ * a moment after it leaves. Click or drag sets the volume as you go; arrow keys step it.
  */
-function VolumeSlider() {
+function VolumeControl() {
   const volume = settingsStore((state) => state.volume);
   const set = settingsStore.getState().setVolume;
+  const [open, setOpen] = useState(false);
+  const hideTimer = useRef<number | undefined>(undefined);
+  if (volume > 0) lastAudible = volume;
+  const show = () => {
+    window.clearTimeout(hideTimer.current);
+    setOpen(true);
+  };
+  const hideSoon = () => {
+    window.clearTimeout(hideTimer.current);
+    hideTimer.current = window.setTimeout(() => setOpen(false), VOLUME_HIDE_MS);
+  };
+  useEffect(() => () => window.clearTimeout(hideTimer.current), []);
   const at = (event: PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     set((event.clientX - rect.left) / rect.width);
   };
   return (
-    <div className="flex shrink-0 items-center gap-1.5 @max-[480px]:hidden">
-      <Icon name="volume" size={20} color={volume > 0 ? colors.lavender : colors.dim} />
+    // Reversed so the slider sits left of the speaker but still follows it in tab order.
+    <fieldset
+      aria-label="Volume"
+      className="flex shrink-0 flex-row-reverse items-center"
+      onPointerEnter={show}
+      onPointerLeave={hideSoon}
+      onFocus={show}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) hideSoon();
+      }}
+    >
+      <IconButton
+        plain
+        name={volume > 0 ? 'volume' : 'volumeOff'}
+        size={32}
+        iconScale={0.66}
+        color={volume > 0 ? colors.lavender : colors.dim}
+        label={volume > 0 ? 'Mute' : 'Unmute'}
+        onPress={() => set(volume > 0 ? 0 : lastAudible)}
+      />
+      {/* Collapsed to zero width when hidden, so the seek line gets the room back. */}
       <div
-        role="slider"
-        tabIndex={0}
-        aria-label="Volume"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(volume * 100)}
-        onKeyDown={(event) => {
-          const to = {
-            ArrowLeft: volume - VOLUME_STEP,
-            ArrowDown: volume - VOLUME_STEP,
-            ArrowRight: volume + VOLUME_STEP,
-            ArrowUp: volume + VOLUME_STEP,
-            Home: 0,
-            End: 1,
-          }[event.key];
-          if (to === undefined) return;
-          event.preventDefault();
-          event.stopPropagation();
-          set(Math.round(to * 10) / 10);
-        }}
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId);
-          at(event);
-        }}
-        onPointerMove={(event) => {
-          if (event.currentTarget.hasPointerCapture(event.pointerId)) at(event);
-        }}
-        className="flex h-7 w-[72px] cursor-pointer touch-none items-center select-none"
+        className="overflow-hidden transition-[width] duration-150 ease-out"
+        style={{ width: open ? 72 : 0 }}
+        aria-hidden={!open}
       >
-        <span className="block h-1 w-full" style={{ background: colors.line }}>
-          <span className="block h-full" style={{ width: `${volume * 100}%`, background: colors.coral }} />
-        </span>
+        <div
+          role="slider"
+          tabIndex={open ? 0 : -1}
+          aria-label="Volume"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(volume * 100)}
+          onKeyDown={(event) => {
+            const to = {
+              ArrowLeft: volume - VOLUME_STEP,
+              ArrowDown: volume - VOLUME_STEP,
+              ArrowRight: volume + VOLUME_STEP,
+              ArrowUp: volume + VOLUME_STEP,
+              Home: 0,
+              End: 1,
+            }[event.key];
+            if (to === undefined) return;
+            event.preventDefault();
+            event.stopPropagation();
+            set(Math.round(to * 10) / 10);
+          }}
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
+            at(event);
+          }}
+          onPointerMove={(event) => {
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) at(event);
+          }}
+          className="mr-1.5 flex h-7 w-[66px] cursor-pointer touch-none items-center select-none"
+        >
+          <span className="block h-1 w-full" style={{ background: colors.line }}>
+            <span className="block h-full" style={{ width: `${volume * 100}%`, background: colors.coral }} />
+          </span>
+        </div>
       </div>
-    </div>
+    </fieldset>
   );
 }
 
@@ -112,7 +154,7 @@ function Scrubber({ times }: { times: 'below' | 'beside' }) {
   if (times === 'beside')
     return (
       <>
-        <div className="min-w-16 flex-1 pt-3">{line}</div>
+        <div className="min-w-10 flex-1 pt-3">{line}</div>
         {/* A narrow pane (a 1024px window) drops the times so the seek line keeps room. */}
         <Label pixel className="shrink-0 text-[18px] tabular-nums @max-[540px]:hidden" style={{ color: colors.dim }}>
           {time(position)} / {time(duration)}
@@ -257,9 +299,9 @@ export function PaneTransport() {
       )}
       {!clipReview && (
         <>
-          <VolumeSlider />
+          <VolumeControl />
           <TranslateToggle size={22} />
-          <QuizSwitch song={song} />
+          <QuizSwitch song={song} compactBelow />
           <IconButton
             plain
             name="queue"
