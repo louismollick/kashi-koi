@@ -46,19 +46,6 @@
           "a11y": { "noSvgWithoutTitle": "off" }
         }
       }
-    },
-    {
-      "includes": ["mockups/**"],
-      "linter": {
-        "rules": {
-          // Preserve archived mockup navigation, font choices and cascade ordering.
-          "a11y": { "useValidAnchor": "off", "useGenericFontNames": "off", "noSvgWithoutTitle": "off" },
-          "style": { "noDescendingSpecificity": "off" },
-          "complexity": { "noImportantStyles": "off" },
-          // Keep the seeded generator and callbacks whose results are ignored.
-          "suspicious": { "noAssignInExpressions": "off", "useIterableCallbackReturn": "off" }
-        }
-      }
     }
   ]
 }
