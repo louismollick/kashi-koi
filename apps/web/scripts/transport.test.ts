@@ -25,6 +25,7 @@ class FakeAudio extends EventTarget implements AudioLike {
   defaultPlaybackRate = 1;
   preservesPitch = false;
   muted = false;
+  volume = 1;
   preload: '' | 'none' | 'metadata' | 'auto' = 'metadata';
   playCalls = 0;
   /** What play() settles to: undefined resolves, an error name rejects like the browser would. */
@@ -156,7 +157,7 @@ beforeEach(async () => {
   await resetAppState();
   libraryStore.getState().setLibrary({ songs, albums, artists, lyrics: songLyrics });
   sessionStore.setState({ session: credentials });
-  settingsStore.setState({ playbackRate: 1, answerTime: null, offlineMode: false });
+  settingsStore.setState({ playbackRate: 1, volume: 1, answerTime: null, offlineMode: false });
 });
 afterEach(() => {
   dispose?.();
@@ -178,6 +179,14 @@ test('a song streams from Navidrome, silently when muted, with pitch kept at the
   assert.equal(audio.defaultPlaybackRate, 0.5);
   appStore.getState().startSong(songs[1]!.id);
   assert.equal(audio.playbackRate, 0.5);
+});
+
+test('the saved volume applies on install and follows the setting', () => {
+  settingsStore.setState({ volume: 0.4 });
+  const { audio } = setup();
+  assert.equal(audio.volume, 0.4);
+  settingsStore.getState().setVolume(1.5);
+  assert.equal(audio.volume, 1);
 });
 
 test('play is requested while the source loads, and loading ends when the audio is ready', () => {
