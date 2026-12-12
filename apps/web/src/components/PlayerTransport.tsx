@@ -4,6 +4,7 @@ import { settingsStore } from '@kashi-koi/core/store/settingsStore';
 import type { Song } from '@kashi-koi/core/types/domain';
 import { colors } from '@kashi-koi/design/tokens';
 import { useLocation } from '@tanstack/react-router';
+import type { PointerEvent } from 'react';
 import { queueStore, toggleQueue } from '@/lib/panels';
 import { Icon } from './Icon';
 import { PixelFrame } from './PixelFrame';
@@ -38,6 +39,61 @@ function TranslateToggle({ size }: { size: number }) {
     >
       <Icon name="translate" size={size} color={on && !quiz ? colors.lavender : colors.dim} />
     </button>
+  );
+}
+
+/** Arrow keys on the focused volume slider step this far. */
+const VOLUME_STEP = 0.1;
+
+/**
+ * Desktop volume: a speaker and a short coral line. Click or drag sets the volume as you go, arrow keys step it.
+ * The speaker dims at zero.
+ */
+function VolumeSlider() {
+  const volume = settingsStore((state) => state.volume);
+  const set = settingsStore.getState().setVolume;
+  const at = (event: PointerEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    set((event.clientX - rect.left) / rect.width);
+  };
+  return (
+    <div className="flex shrink-0 items-center gap-1.5 @max-[480px]:hidden">
+      <Icon name="volume" size={20} color={volume > 0 ? colors.lavender : colors.dim} />
+      <div
+        role="slider"
+        tabIndex={0}
+        aria-label="Volume"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(volume * 100)}
+        onKeyDown={(event) => {
+          const to = {
+            ArrowLeft: volume - VOLUME_STEP,
+            ArrowDown: volume - VOLUME_STEP,
+            ArrowRight: volume + VOLUME_STEP,
+            ArrowUp: volume + VOLUME_STEP,
+            Home: 0,
+            End: 1,
+          }[event.key];
+          if (to === undefined) return;
+          event.preventDefault();
+          event.stopPropagation();
+          set(Math.round(to * 10) / 10);
+        }}
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          at(event);
+        }}
+        onPointerMove={(event) => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) at(event);
+        }}
+        className="flex h-7 w-[72px] cursor-pointer touch-none items-center select-none"
+      >
+        <span className="block h-1 w-full" style={{ background: colors.line }}>
+          <span className="block h-full" style={{ width: `${volume * 100}%`, background: colors.coral }} />
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -142,7 +198,7 @@ export function PhoneTransport({ song }: { song: Song }) {
 
 /**
  * The desktop's transport along the bottom of the harbor pane: previous, play, next, the scrubber with its times,
- * translate, the quiz switch and Up next. During clip review it follows the clip: the skips are disabled, the times
+ * volume, translate, the quiz switch and Up next. During clip review it follows the clip: the skips are disabled, the times
  * count over the clip and the song controls step aside. Nothing until there is a song.
  */
 export function PaneTransport() {
@@ -201,6 +257,7 @@ export function PaneTransport() {
       )}
       {!clipReview && (
         <>
+          <VolumeSlider />
           <TranslateToggle size={22} />
           <QuizSwitch song={song} />
           <IconButton

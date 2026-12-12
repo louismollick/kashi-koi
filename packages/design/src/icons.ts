@@ -1,5 +1,5 @@
 // Pixelarticons 2.4.1; filled play/pause and skip controls from 1.8.1, MIT. Source SVGs and the license are in apps/mobile/assets/icons.
-// translate, play, musicFilled, homeFilled, down, trash, download, downloaded, fish, koi, queue and more are hand-drawn
+// translate, play, musicFilled, homeFilled, down, trash, download, downloaded, fish, koi, queue, volume and more are hand-drawn
 // on the same 24-unit pixel grid.
 /** Pixel icon path data on a 24-unit grid, one or more filled paths each. */
 export const icons = {
@@ -67,6 +67,7 @@ export const icons = {
   ],
   skipPrevious: ['M6 4h2v16H6V4zm12 0h-2v2h-2v3h-2v2h-2v2h2v3h2v2h2v2h2V4z'],
   skipNext: ['M6 4h2v2h2v2h2v2h2v4h-2v2h-2v2H8v2H6V4zm12 0h-2v16h2V4z'],
+  volume: ['M3 9h4v6H3zM7 9h2V7h2V5h2v14h-2v-2H9v-2H7zM15 10h2v4h-2zM18 7h2v10h-2z'],
 } as const;
 
 export type IconName = keyof typeof icons;

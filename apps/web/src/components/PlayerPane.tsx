@@ -334,10 +334,13 @@ function FogHeader({ songId, size = 18 }: { songId: string; size?: number }) {
   );
 }
 
-/** Desktop Up next in the pane, with a close button back to the lyrics or quiz. */
+/**
+ * Desktop Up next in the pane, with a close button back to the lyrics or quiz. Solid black edge to edge, covering the
+ * harbor and the mascot.
+ */
 function PaneQueue() {
   return (
-    <>
+    <div className="flex min-h-0 flex-1 flex-col bg-bg">
       <div className="flex shrink-0 items-center justify-between px-[26px] pb-2">
         <Label pixel className="text-[26px]">
           Up next
@@ -347,7 +350,7 @@ function PaneQueue() {
       <div className="min-h-0 flex-1 overflow-y-auto px-[26px]">
         <UpNext />
       </div>
-    </>
+    </div>
   );
 }
 

@@ -12,6 +12,8 @@ type SettingsState = {
   answerTime: AnswerTime;
   /** Audio speed for songs and clips, pitch kept. Lyrics follow the audio position, so they stay in sync. */
   playbackRate: number;
+  /** Song and clip loudness from 0 to 1. Only the web player applies it; phones use their volume buttons. */
+  volume: number;
   showTranslations: boolean;
   /** Per-song translation display in listen mode. Quiz and review always use analyzed sentences when available. */
   lineByLineSongIds: string[];
@@ -24,6 +26,7 @@ type SettingsState = {
   analysisToken: string;
   setAnswerTime: (seconds: AnswerTime) => void;
   cyclePlaybackRate: () => void;
+  setVolume: (volume: number) => void;
   toggleTranslations: () => void;
   /** Choose the song analysis (true) or line-by-line translations (false) for one song's listen mode. */
   setListenAnalysisEnabled: (songId: string, enabled: boolean) => void;
@@ -43,6 +46,7 @@ const persistedSettings = (state: SettingsState) => ({
   hideSongsWithoutJapanese: state.hideSongsWithoutJapanese,
   answerTime: state.answerTime,
   playbackRate: state.playbackRate,
+  volume: state.volume,
   showTranslations: state.showTranslations,
   lineByLineSongIds: state.lineByLineSongIds,
   translationPrompted: state.translationPrompted,
@@ -61,6 +65,7 @@ export const settingsStore = create<SettingsState>()(
       hideSongsWithoutJapanese: true,
       answerTime: null,
       playbackRate: 1,
+      volume: 1,
       showTranslations: true,
       lineByLineSongIds: [],
       translationPrompted: false,
@@ -76,6 +81,7 @@ export const settingsStore = create<SettingsState>()(
           playbackRate:
             playbackRatePresets[(playbackRatePresets.indexOf(get().playbackRate) + 1) % playbackRatePresets.length]!,
         }),
+      setVolume: (volume) => set({ volume: Math.min(1, Math.max(0, volume)) }),
       toggleTranslations: () => set((state) => ({ showTranslations: !state.showTranslations })),
       setListenAnalysisEnabled: (songId, enabled) =>
         set((state) => ({
