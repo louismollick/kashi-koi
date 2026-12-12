@@ -46,7 +46,7 @@ function TranslateToggle({ size }: { size: number }) {
 const VOLUME_STEP = 0.1;
 /** How long the volume slider stays out after the pointer (or focus) leaves the speaker. */
 const VOLUME_HIDE_MS = 2000;
-/** The level Unmute goes back to: the last volume above zero, kept across remounts of the transport. */
+/** The level Unmute goes back to: the volume when the speaker last muted, kept across remounts of the transport. */
 let lastAudible = 1;
 
 /**
@@ -59,14 +59,17 @@ function VolumeControl() {
   const set = settingsStore.getState().setVolume;
   const [open, setOpen] = useState(false);
   const hideTimer = useRef<number | undefined>(undefined);
-  if (volume > 0) lastAudible = volume;
+  const group = useRef<HTMLFieldSetElement>(null);
   const show = () => {
     window.clearTimeout(hideTimer.current);
     setOpen(true);
   };
   const hideSoon = () => {
     window.clearTimeout(hideTimer.current);
-    hideTimer.current = window.setTimeout(() => setOpen(false), VOLUME_HIDE_MS);
+    // Keyboard focus inside keeps it out, so a passing pointer doesn't hide the slider being used.
+    hideTimer.current = window.setTimeout(() => {
+      if (!group.current?.querySelector(':focus-visible')) setOpen(false);
+    }, VOLUME_HIDE_MS);
   };
   useEffect(() => () => window.clearTimeout(hideTimer.current), []);
   const at = (event: PointerEvent<HTMLDivElement>) => {
@@ -76,6 +79,7 @@ function VolumeControl() {
   return (
     // Reversed so the slider sits left of the speaker but still follows it in tab order.
     <fieldset
+      ref={group}
       aria-label="Volume"
       className="flex shrink-0 flex-row-reverse items-center"
       onPointerEnter={show}
@@ -92,7 +96,12 @@ function VolumeControl() {
         iconScale={0.66}
         color={volume > 0 ? colors.lavender : colors.dim}
         label={volume > 0 ? 'Mute' : 'Unmute'}
-        onPress={() => set(volume > 0 ? 0 : lastAudible)}
+        onPress={() => {
+          if (volume > 0) {
+            lastAudible = volume;
+            set(0);
+          } else set(lastAudible);
+        }}
       />
       {/* Collapsed to zero width when hidden, so the seek line gets the room back. */}
       <div
@@ -121,6 +130,8 @@ function VolumeControl() {
             event.stopPropagation();
             set(Math.round(to * 10) / 10);
           }}
+          // A mouse drag doesn't take focus, so the arrow keys keep stepping lyric lines once the slider hides.
+          onMouseDown={(event) => event.preventDefault()}
           onPointerDown={(event) => {
             event.currentTarget.setPointerCapture(event.pointerId);
             at(event);
