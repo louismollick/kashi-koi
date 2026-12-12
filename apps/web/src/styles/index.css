@@ -98,6 +98,25 @@
   }
 }
 
+/* SongRow's equalizer bar: jumps between heights in 2px steps, like the pixel art. */
+@keyframes equalizer {
+  0% {
+    height: 6px;
+  }
+  20% {
+    height: 14px;
+  }
+  40% {
+    height: 8px;
+  }
+  60% {
+    height: 16px;
+  }
+  80% {
+    height: 10px;
+  }
+}
+
 /* Screen changes cross-fade: router.ts starts a view transition whenever the path changes. Short, like iOS tabs. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
