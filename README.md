@@ -31,7 +31,7 @@ The Expo app, local native module and native-side tests live in `apps/mobile/`. 
 
 ## Web app
 
-`apps/web/` is a client-only React DOM app (Vite, TanStack Router, Tailwind v4) that reuses `@kashi-koi/core` and `@kashi-koi/design` and looks like the iOS app: the same colors, fonts and pixel corners, phone layout under 1024px and a three-column desktop layout above it (ADR 0005, `docs/web-plan.md`). Browsing works: login, library sync and lyrics scan, Home, Library, albums, artists and playlists. Playback, quiz, review and settings are still to come.
+`apps/web/` is a client-only React DOM app (Vite, TanStack Router, Tailwind v4) that reuses `@kashi-koi/core` and `@kashi-koi/design` and looks like the iOS app: the same colors, fonts and pixel corners, phone layout under 1024px and a three-column desktop layout above it (ADR 0005).
 
 ```sh
 npm run web          # dev server on http://localhost:5191
