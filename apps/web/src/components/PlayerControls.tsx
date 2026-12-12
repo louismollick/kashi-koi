@@ -10,7 +10,7 @@ export const noAnalysis = 'No song analysis yet';
 
 /**
  * "Quiz" and its switch. Off and disabled until the song has an analysis to quiz from. With `compactBelow`, inside a
- * narrow `@container` (under 540px, the desktop transport in a small window) the switch goes and the word itself is
+ * narrow `@container` (under 580px, the desktop transport in a small window, where the song times also hide) the switch goes and the word itself is
  * the toggle: lavender when off, gold when on.
  */
 export function QuizSwitch({ song, compactBelow = false }: { song: Song; compactBelow?: boolean }) {
@@ -26,7 +26,7 @@ export function QuizSwitch({ song, compactBelow = false }: { song: Song; compact
     <label
       className={
         compactBelow
-          ? 'flex cursor-pointer items-center gap-2 @max-[540px]:hidden'
+          ? 'flex cursor-pointer items-center gap-2 @max-[580px]:hidden'
           : 'flex cursor-pointer items-center gap-2'
       }
       title="Quiz mode (Q)"
@@ -49,7 +49,7 @@ export function QuizSwitch({ song, compactBelow = false }: { song: Song; compact
         title="Quiz mode (Q)"
         disabled={!quizzable}
         onClick={toggle}
-        className="hidden shrink-0 transition-[filter] enabled:hover:brightness-125 disabled:opacity-45 @max-[540px]:block"
+        className="hidden shrink-0 transition-[filter] enabled:hover:brightness-125 disabled:opacity-45 @max-[580px]:block"
       >
         <Label pixel className="text-[20px]" style={{ color: quizToggle ? colors.combo : colors.lavender }}>
           Quiz

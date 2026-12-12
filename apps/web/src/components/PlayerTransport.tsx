@@ -46,8 +46,6 @@ function TranslateToggle({ size }: { size: number }) {
 const VOLUME_STEP = 0.1;
 /** How long the volume slider stays out after the pointer (or focus) leaves the speaker. */
 const VOLUME_HIDE_MS = 2000;
-/** The level Unmute goes back to: the volume when the speaker last muted, kept across remounts of the transport. */
-let lastAudible = 1;
 
 /**
  * Desktop volume: a speaker that mutes and unmutes, and a short coral slider. The slider slides out to the speaker's
@@ -55,7 +53,7 @@ let lastAudible = 1;
  * a moment after it leaves. Click or drag sets the volume as you go; arrow keys step it.
  */
 function VolumeControl() {
-  const volume = settingsStore((state) => state.volume);
+  const volume = settingsStore((state) => (state.muted ? 0 : state.volume));
   const set = settingsStore.getState().setVolume;
   const [open, setOpen] = useState(false);
   const hideTimer = useRef<number | undefined>(undefined);
@@ -66,9 +64,9 @@ function VolumeControl() {
   };
   const hideSoon = () => {
     window.clearTimeout(hideTimer.current);
-    // Keyboard focus inside keeps it out, so a passing pointer doesn't hide the slider being used.
+    // It stays out while the pointer is still over it or keyboard focus is inside.
     hideTimer.current = window.setTimeout(() => {
-      if (!group.current?.querySelector(':focus-visible')) setOpen(false);
+      if (!group.current?.matches(':hover') && !group.current?.querySelector(':focus-visible')) setOpen(false);
     }, VOLUME_HIDE_MS);
   };
   useEffect(() => () => window.clearTimeout(hideTimer.current), []);
@@ -96,12 +94,7 @@ function VolumeControl() {
         iconScale={0.66}
         color={volume > 0 ? colors.lavender : colors.dim}
         label={volume > 0 ? 'Mute' : 'Unmute'}
-        onPress={() => {
-          if (volume > 0) {
-            lastAudible = volume;
-            set(0);
-          } else set(lastAudible);
-        }}
+        onPress={() => settingsStore.getState().toggleMute()}
       />
       {/* Collapsed to zero width when hidden, so the seek line gets the room back. */}
       <div
@@ -139,7 +132,7 @@ function VolumeControl() {
           onPointerMove={(event) => {
             if (event.currentTarget.hasPointerCapture(event.pointerId)) at(event);
           }}
-          className="mr-1.5 flex h-7 w-[66px] cursor-pointer touch-none items-center select-none"
+          className="mr-1.5 flex h-7 w-[66px] cursor-pointer touch-none items-center outline-offset-[-2px] select-none"
         >
           <span className="block h-1 w-full" style={{ background: colors.line }}>
             <span className="block h-full" style={{ width: `${volume * 100}%`, background: colors.coral }} />
@@ -166,8 +159,8 @@ function Scrubber({ times }: { times: 'below' | 'beside' }) {
     return (
       <>
         <div className="min-w-10 flex-1 pt-3">{line}</div>
-        {/* A narrow pane (a 1024px window) drops the times so the seek line keeps room. */}
-        <Label pixel className="shrink-0 text-[18px] tabular-nums @max-[540px]:hidden" style={{ color: colors.dim }}>
+        {/* A narrow pane (windows under about 1380px) drops the times so the seek line keeps room. */}
+        <Label pixel className="shrink-0 text-[18px] tabular-nums @max-[580px]:hidden" style={{ color: colors.dim }}>
           {time(position)} / {time(duration)}
         </Label>
       </>

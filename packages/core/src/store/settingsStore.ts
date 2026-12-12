@@ -14,6 +14,8 @@ type SettingsState = {
   playbackRate: number;
   /** Song and clip loudness from 0 to 1. Only the web player applies it; phones use their volume buttons. */
   volume: number;
+  /** Silences playback while keeping `volume`, so unmuting (even after a restart) returns to it. */
+  muted: boolean;
   showTranslations: boolean;
   /** Per-song translation display in listen mode. Quiz and review always use analyzed sentences when available. */
   lineByLineSongIds: string[];
@@ -26,7 +28,10 @@ type SettingsState = {
   analysisToken: string;
   setAnswerTime: (seconds: AnswerTime) => void;
   cyclePlaybackRate: () => void;
+  /** Sets the level and unmutes. */
   setVolume: (volume: number) => void;
+  /** Mutes, or unmutes back to `volume` (full volume if it was dragged to zero). */
+  toggleMute: () => void;
   toggleTranslations: () => void;
   /** Choose the song analysis (true) or line-by-line translations (false) for one song's listen mode. */
   setListenAnalysisEnabled: (songId: string, enabled: boolean) => void;
@@ -47,6 +52,7 @@ const persistedSettings = (state: SettingsState) => ({
   answerTime: state.answerTime,
   playbackRate: state.playbackRate,
   volume: state.volume,
+  muted: state.muted,
   showTranslations: state.showTranslations,
   lineByLineSongIds: state.lineByLineSongIds,
   translationPrompted: state.translationPrompted,
@@ -66,6 +72,7 @@ export const settingsStore = create<SettingsState>()(
       answerTime: null,
       playbackRate: 1,
       volume: 1,
+      muted: false,
       showTranslations: true,
       lineByLineSongIds: [],
       translationPrompted: false,
@@ -81,7 +88,11 @@ export const settingsStore = create<SettingsState>()(
           playbackRate:
             playbackRatePresets[(playbackRatePresets.indexOf(get().playbackRate) + 1) % playbackRatePresets.length]!,
         }),
-      setVolume: (volume) => set({ volume: Math.min(1, Math.max(0, volume)) }),
+      setVolume: (volume) => set({ volume: Math.min(1, Math.max(0, volume)), muted: false }),
+      toggleMute: () =>
+        set((state) =>
+          state.muted || state.volume === 0 ? { muted: false, volume: state.volume || 1 } : { muted: true },
+        ),
       toggleTranslations: () => set((state) => ({ showTranslations: !state.showTranslations })),
       setListenAnalysisEnabled: (songId, enabled) =>
         set((state) => ({
