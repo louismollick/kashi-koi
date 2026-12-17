@@ -1,27 +1,24 @@
 import type { Song } from '../types/domain';
+import { genreFamilies } from './genreFamilies';
 
 /**
- * A Home mix: every visible song with one mood label, or with one of the biggest genres. `coverSongId` is the song
- * whose cover the tile shows.
+ * A Home mix: every visible song with one mood, or in one genre family. `coverSongId` is the song whose cover the
+ * tile shows.
  */
 export type Mix = { id: string; title: string; songIds: string[]; coverSongId: string };
 
-/** Known moods in display order; labels the tagger adds later follow, A to Z. */
-const moodOrder = ['energetic', 'chill', 'happy', 'sad', 'aggressive', 'danceable'];
-/** A mood or genre needs this many visible songs to get a mix; low enough that a few dozen downloads still make mixes offline. */
+/** The moods Liked Music Syncer tags from the audio, in display order. Other MOOD tags make no mix. */
+const moods = ['energetic', 'chill'];
+/** A mood or family needs this many visible songs to get a mix; low enough that a few dozen downloads still make mixes offline. */
 const MIN_SONGS = 5;
-/** How many of the biggest genres get a mix. */
-const GENRE_MIXES = 4;
-
-// Sentence case: "j-rock" reads "J-rock", "math rock" reads "Math rock", and "J-Rock" stays as tagged.
-const capitalize = (label: string) => label.charAt(0).toUpperCase() + label.slice(1);
-const moodRank = (mood: string) => (moodOrder.includes(mood) ? moodOrder.indexOf(mood) : moodOrder.length);
+/** Home shows at most this many mixes: the moods, then the biggest genre families. */
+const MAX_MIXES = 6;
 
 /** Song ids per label, in library order, keeping labels with at least `MIN_SONGS` songs. */
-function groupBy(songs: Song[], labels: (song: Song) => string[] | undefined) {
+function groupBy(songs: Song[], labels: (song: Song) => string[]) {
   const groups = new Map<string, string[]>();
   for (const song of songs)
-    for (const label of labels(song) ?? []) {
+    for (const label of labels(song)) {
       if (!groups.has(label)) groups.set(label, []);
       groups.get(label)!.push(song.id);
     }
@@ -29,21 +26,21 @@ function groupBy(songs: Song[], labels: (song: Song) => string[] | undefined) {
 }
 
 /**
- * Home's mixes from the visible songs: one per mood label with enough songs, then the biggest genres. Songs keep
- * their library order; playing a mix shuffles them.
+ * Home's mixes from the visible songs: Energetic and Chill when they have enough songs, then the biggest genre
+ * families up to `MAX_MIXES`. Songs keep their library order; playing a mix shuffles them.
  */
 export function buildMixes(songs: Song[]): Mix[] {
-  const moods = groupBy(songs, (song) => song.moods)
-    .sort(([a], [b]) => moodRank(a) - moodRank(b) || a.localeCompare(b))
-    .map(([mood, songIds]) => ({ id: `mood:${mood}`, title: capitalize(mood), songIds }));
-  const genres = groupBy(songs, (song) => song.genres)
+  const moodMixes = groupBy(songs, (song) => song.moods?.filter((mood) => moods.includes(mood)) ?? [])
+    .sort(([a], [b]) => moods.indexOf(a) - moods.indexOf(b))
+    .map(([mood, songIds]) => ({ id: `mood:${mood}`, title: mood.charAt(0).toUpperCase() + mood.slice(1), songIds }));
+  const familyMixes = groupBy(songs, (song) => genreFamilies(song.genres))
     .sort(([a, x], [b, y]) => y.length - x.length || a.localeCompare(b))
-    .slice(0, GENRE_MIXES)
-    .map(([genre, songIds]) => ({ id: `genre:${genre}`, title: capitalize(genre), songIds }));
+    .slice(0, MAX_MIXES - moodMixes.length)
+    .map(([family, songIds]) => ({ id: `genre:${family}`, title: family, songIds }));
   // Each tile shows the first album no earlier tile shows, so neighbouring tiles don't repeat one cover.
   const albums = new Map(songs.map((song) => [song.id, song.albumId]));
   const used = new Set<string>();
-  return [...moods, ...genres].map((mix) => {
+  return [...moodMixes, ...familyMixes].map((mix) => {
     const coverSongId = mix.songIds.find((id) => !used.has(albums.get(id)!)) ?? mix.songIds[0]!;
     used.add(albums.get(coverSongId)!);
     return { ...mix, coverSongId };

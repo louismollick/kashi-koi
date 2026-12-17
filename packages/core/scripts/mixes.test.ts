@@ -19,42 +19,51 @@ const many = (prefix: string, count: number, extra: Partial<Song>) =>
   Array.from({ length: count }, (_, index) => song(`${prefix}${index}`, extra));
 const titles = (songs: Song[]) => buildMixes(songs).map((mix) => mix.title);
 
-test('Moods with enough songs come first in the known order, unknown labels after', () => {
+test('Energetic then Chill, ignoring other mood tags and moods with too few songs', () => {
   const songs = [
-    ...many('n', 8, { moods: ['nostalgic'] }),
     ...many('c', 9, { moods: ['chill'] }),
-    ...many('e', 8, { moods: ['energetic', 'happy'] }),
-    ...many('s', 4, { moods: ['sad'] }),
-    ...many('a', 5, { moods: ['aggressive'] }),
+    ...many('e', 5, { moods: ['energetic'] }),
+    ...many('h', 8, { moods: ['happy'] }),
   ];
-  // 4 sad songs are too few for a mix; 5 aggressive ones are enough.
-  assert.deepEqual(titles(songs), ['Energetic', 'Chill', 'Happy', 'Aggressive', 'Nostalgic']);
-  const chill = buildMixes(songs).find((mix) => mix.id === 'mood:chill')!;
-  assert.equal(chill.songIds.length, 9);
+  // 5 energetic songs are enough for a mix; "happy" is not a mood the syncer writes.
+  assert.deepEqual(titles(songs), ['Energetic', 'Chill']);
+  assert.deepEqual(titles(many('e', 4, { moods: ['energetic'] })), []);
 });
 
-test('The four biggest genres with enough songs follow the moods, sentence-cased', () => {
+test('Genre tags group into families, narrow families winning over Rock and Pop', () => {
   const songs = [
-    ...many('a', 12, { genres: ['j-rock'] }),
-    ...many('b', 10, { genres: ['math rock', 'j-rock'] }),
-    ...many('c', 9, { genres: ['Power Metal'] }),
-    ...many('d', 8, { genres: ['j-pop'] }),
-    ...many('e', 8, { genres: ['anime'] }),
-    ...many('f', 3, { genres: ['jazz'] }),
-    ...many('m', 8, { moods: ['sad'] }),
+    ...many('r', 6, { genres: ['J-Rock'] }),
+    ...many('h', 6, { genres: ['hard rock'] }),
+    ...many('m', 8, { genres: ['j-rock', 'math rock'] }),
+    ...many('k', 5, { genres: ['kawaii metal', 'j-pop'] }),
+    ...many('j', 5, { genres: ['jazz', 'j-pop'] }),
+    ...many('x', 9, { genres: ['experimental'] }),
   ];
-  assert.deepEqual(titles(songs), ['Sad', 'J-rock', 'Math rock', 'Power Metal', 'Anime']);
-  assert.equal(buildMixes(songs)[1]!.songIds.length, 22, 'a song counts toward each of its genres');
+  assert.deepEqual(titles(songs), ['Rock', 'Math & prog', 'Jazz & soul', 'Metal']);
+  assert.equal(buildMixes(songs)[0]!.songIds.length, 12, 'j-rock and hard rock share one Rock mix');
+});
+
+test('Six mixes at most: the moods, then the biggest families', () => {
+  const songs = [
+    ...many('e', 5, { moods: ['energetic'] }),
+    ...many('a', 10, { genres: ['rock'] }),
+    ...many('b', 9, { genres: ['metal'] }),
+    ...many('c', 8, { genres: ['pop'] }),
+    ...many('d', 7, { genres: ['shoegaze'] }),
+    ...many('f', 6, { genres: ['jazz'] }),
+    ...many('g', 5, { genres: ['emo'] }),
+  ];
+  assert.deepEqual(titles(songs), ['Energetic', 'Rock', 'Metal', 'Pop', 'Shoegaze & dream', 'Jazz & soul']);
 });
 
 test('Tiles show different albums when the mixes allow it', () => {
   const songs = [
-    ...many('a', 8, { moods: ['energetic', 'happy'], albumId: 'shared' }),
-    ...many('b', 8, { moods: ['happy'], albumId: 'other' }),
+    ...many('a', 8, { moods: ['energetic'], genres: ['rock'], albumId: 'shared' }),
+    ...many('b', 8, { genres: ['rock'], albumId: 'other' }),
   ];
-  const [energetic, happy] = buildMixes(songs);
+  const [energetic, rock] = buildMixes(songs);
   assert.equal(energetic!.coverSongId, 'a0');
-  assert.equal(happy!.coverSongId, 'b0');
+  assert.equal(rock!.coverSongId, 'b0');
 });
 
 test('No mixes without tags', () => {

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useHomeShelves } from '@kashi-koi/core/data/libraryBrowse';
 import type { Mix } from '@kashi-koi/core/data/mixes';
 import { appStore } from '@kashi-koi/core/store/appStore';
@@ -9,7 +10,6 @@ import { useOpenPlayer } from '@/hooks/useOpenPlayer';
 import { Cover } from './Cover';
 import { Percent, useSongFog } from './Fog';
 import { PixelSpinner } from './PixelSpinner';
-import { SongRow } from './SongRow';
 import { Label, Shelf } from './ui';
 
 /** "More ▶": opens the Library sorted the way the shelf is. U+FE0E keeps iOS from drawing the arrow as an emoji. */
@@ -27,7 +27,7 @@ function More({ sort }: { sort: 'added' | 'played' }) {
   );
 }
 
-/** One Recently added song: a 46px cover, title and artist, and its percentage once the quiz has cleared some. */
+/** One shelf song: a 46px cover, title and artist, and its percentage once the quiz has cleared some. */
 function QuickTile({ song, queue }: { song: Song; queue: string[] }) {
   const openPlayer = useOpenPlayer();
   const { percent } = useSongFog(song.id);
@@ -77,10 +77,20 @@ function MixTile({ mix }: { mix: Mix }) {
   );
 }
 
+/** A shelf's tiles in `columns` equal columns. */
+function Grid({ columns, children }: { columns: number; children: ReactNode }) {
+  return (
+    <div className="grid gap-x-[10px] gap-y-1.5" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+      {children}
+    </div>
+  );
+}
+
 /**
- * Home's shelves, also heading the desktop Library: Recently added as a grid of `added` quick tiles in `columns`
- * columns, the mood and genre mixes in the same grid, then the `played` most played songs that aren't perfect yet. While the first sync or lyrics scan leaves
- * both empty, the progress line stands in for them.
+ * Home's shelves, also heading the desktop Library, each a grid of quick tiles in `columns` columns: the `added`
+ * newest songs, the mood and genre mixes, then the `played` most played songs that aren't perfect yet. Home's counts
+ * keep all three on one phone screen. While the first sync or lyrics scan leaves the song shelves empty, the
+ * progress line stands in for them.
  */
 export function HomeShelves({
   added,
@@ -113,35 +123,31 @@ export function HomeShelves({
       {shelves.recentlyAdded.length > 0 && (
         <>
           <Shelf title="Recently added" more={<More sort="added" />} />
-          <div
-            className="grid gap-x-[10px] gap-y-1.5"
-            style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-          >
+          <Grid columns={columns}>
             {shelves.recentlyAdded.map((song) => (
               <QuickTile key={song.id} song={song} queue={recentIds} />
             ))}
-          </div>
+          </Grid>
         </>
       )}
       {shelves.mixes.length > 0 && (
         <>
           <Shelf title="Mixes" />
-          <div
-            className="grid gap-x-[10px] gap-y-1.5"
-            style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-          >
+          <Grid columns={columns}>
             {shelves.mixes.map((mix) => (
               <MixTile key={mix.id} mix={mix} />
             ))}
-          </div>
+          </Grid>
         </>
       )}
       {shelves.playedNotPerfect.length > 0 && (
         <>
           <Shelf title="Played a lot, not perfect" more={<More sort="played" />} />
-          {shelves.playedNotPerfect.map((song, index) => (
-            <SongRow key={song.id} song={song} queue={playedIds} queueIndex={index} />
-          ))}
+          <Grid columns={columns}>
+            {shelves.playedNotPerfect.map((song) => (
+              <QuickTile key={song.id} song={song} queue={playedIds} />
+            ))}
+          </Grid>
         </>
       )}
     </div>
