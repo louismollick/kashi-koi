@@ -24,7 +24,7 @@ test('Moods with enough songs come first in the known order, unknown labels afte
     ...many('n', 8, { moods: ['nostalgic'] }),
     ...many('c', 9, { moods: ['chill'] }),
     ...many('e', 8, { moods: ['energetic', 'happy'] }),
-    ...many('s', 7, { moods: ['sad'] }),
+    ...many('s', 4, { moods: ['sad'] }),
   ];
   assert.deepEqual(titles(songs), ['Energetic', 'Chill', 'Happy', 'Nostalgic']);
   const chill = buildMixes(songs).find((mix) => mix.id === 'mood:chill')!;

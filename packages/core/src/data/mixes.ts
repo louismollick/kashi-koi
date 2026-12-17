@@ -8,8 +8,8 @@ export type Mix = { id: string; title: string; songIds: string[]; coverSongId: s
 
 /** Known moods in display order; labels the tagger adds later follow, A to Z. */
 const moodOrder = ['energetic', 'chill', 'happy', 'sad', 'aggressive', 'danceable'];
-/** A mood or genre needs this many visible songs to get a mix. */
-const MIN_SONGS = 8;
+/** A mood or genre needs this many visible songs to get a mix; low enough that a few dozen downloads still make mixes offline. */
+const MIN_SONGS = 5;
 /** How many of the biggest genres get a mix. */
 const GENRE_MIXES = 4;
 
