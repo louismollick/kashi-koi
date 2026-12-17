@@ -105,6 +105,32 @@ test('hide filters keep the same songs as a full scan', () => {
   );
 });
 
+test('each hide setting changes the visible songs on its own', () => {
+  const visible = (hideSongsWithoutSyncedLyrics: boolean, hideSongsWithoutJapanese: boolean) => {
+    settingsStore.setState({ hideSongsWithoutSyncedLyrics, hideSongsWithoutJapanese });
+    return getVisibleSongs(libraryStore.getState().songs, getLibraryFilters()).map(
+      (song) => cases[Number(song.id.slice(1))]!.name,
+    );
+  };
+  const japanese = [
+    'kana',
+    'kanji after English',
+    'katakana',
+    'segments joining to Japanese',
+    'line outside the timeline',
+  ];
+  const otherSynced = ['English only', 'repeat marks alone', 'punctuation only', 'no lines'];
+  const unsynced = ['unchecked', 'no lyrics', 'error'];
+  const order = cases.map((item) => item.name);
+  const sorted = (names: string[]) => names.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  assert.deepEqual(visible(true, true), sorted([...japanese]));
+  // Turning off the synced setting alone brings back songs without synced lyrics; their language is unknown.
+  assert.deepEqual(visible(false, true), sorted([...japanese, ...unsynced]));
+  // Turning off the Japanese setting alone brings back synced songs without Japanese.
+  assert.deepEqual(visible(true, false), sorted([...japanese, ...otherSynced]));
+  assert.deepEqual(visible(false, false), order);
+});
+
 test('translation updates leave the songs the visibility consumers subscribe to untouched', () => {
   const before = libraryStore.getState(),
     id = 's0';

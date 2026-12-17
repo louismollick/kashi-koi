@@ -45,14 +45,16 @@ export const countedFilters = (filters: LibraryFilters): LibraryFilters => ({
   countHiddenOnly: true,
 });
 
-/** Either enabled filter can hide a song. */
+/**
+ * Either enabled filter can hide a song, each on its own: the synced filter hides songs without synced lyrics, and the
+ * Japanese filter hides synced songs with no Japanese line. A song without synced lyrics has no language to judge, so
+ * only the synced filter decides it.
+ */
 export function isHiddenSong(song: Song, filters: LibraryFilters) {
   if ((filters.downloadedOnly ?? settingsStore.getState().offlineMode) && !isDownloaded(song.id))
     return !filters.countHiddenOnly;
-  return (
-    (filters.hideUnsynced && song.lyricsStatus !== 'synced') ||
-    (filters.hideNonJapanese && (song.lyricsStatus !== 'synced' || !hasJapaneseLyrics(song.id)))
-  );
+  if (song.lyricsStatus !== 'synced') return filters.hideUnsynced;
+  return filters.hideNonJapanese && !hasJapaneseLyrics(song.id);
 }
 
 /** Use for browsing, Recently added and queue candidates in their existing order. */
