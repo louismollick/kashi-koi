@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { getLibraryFilters, getVisibleSongs, hasJapaneseLyrics } from '../src/data/libraryVisibility';
 import { isJapanese } from '../src/japanese/text';
+import { detectSongLanguage, type SongLanguage } from '../src/lyrics/language';
 import { withSentences } from '../src/lyrics/sentences';
 import { getLineText, libraryStore } from '../src/store/libraryStore';
 import { settingsStore } from '../src/store/settingsStore';
@@ -96,39 +97,47 @@ test('hasJapaneseLyrics follows lyrics results and survives translations', () =>
   assert.equal(hasJapaneseLyrics(id), false);
 });
 
-test('hide filters keep the same songs as a full scan', () => {
-  settingsStore.setState({ hideSongsWithoutSyncedLyrics: true, hideSongsWithoutJapanese: true });
+test('the Japanese language keeps the same songs as a full scan', () => {
+  settingsStore.setState({ hideSongsWithoutSyncedLyrics: true, libraryLanguage: 'ja' });
   const visible = getVisibleSongs(libraryStore.getState().songs, getLibraryFilters()).map((song) => song.id);
+  const state = libraryStore.getState();
   assert.deepEqual(
     visible,
-    cases.flatMap((_, index) => (reference(`s${index}`) ? [`s${index}`] : [])),
+    cases.flatMap((_, index) => {
+      const id = `s${index}`;
+      const text = state.lyrics[id]!.lines.map(getLineText).join('\n');
+      return state.bySong[id]?.lyricsStatus === 'synced' && detectSongLanguage(text) === 'ja' ? [id] : [];
+    }),
   );
 });
 
 test('each hide setting changes the visible songs on its own', () => {
-  const visible = (hideSongsWithoutSyncedLyrics: boolean, hideSongsWithoutJapanese: boolean) => {
-    settingsStore.setState({ hideSongsWithoutSyncedLyrics, hideSongsWithoutJapanese });
+  const visible = (hideSongsWithoutSyncedLyrics: boolean, libraryLanguage: SongLanguage | null) => {
+    settingsStore.setState({ hideSongsWithoutSyncedLyrics, libraryLanguage });
     return getVisibleSongs(libraryStore.getState().songs, getLibraryFilters()).map(
       (song) => cases[Number(song.id.slice(1))]!.name,
     );
   };
-  const japanese = [
-    'kana',
+  // Kanji without kana reads as Chinese, so only kana counts as Japanese here.
+  const japanese = ['kana', 'katakana'];
+  const chinese = [
     'kanji after English',
-    'katakana',
+    'repeat marks alone',
     'segments joining to Japanese',
     'line outside the timeline',
   ];
-  const otherSynced = ['English only', 'repeat marks alone', 'punctuation only', 'no lines'];
+  const otherSynced = [...chinese, 'English only', 'punctuation only', 'no lines'];
   const unsynced = ['unchecked', 'no lyrics', 'error'];
   const order = cases.map((item) => item.name);
   const sorted = (names: string[]) => names.sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  assert.deepEqual(visible(true, true), sorted([...japanese]));
+  assert.deepEqual(visible(true, 'ja'), sorted([...japanese]));
+  assert.deepEqual(visible(true, 'zh'), sorted([...chinese]));
+  assert.deepEqual(visible(true, 'en'), ['English only']);
   // Turning off the synced setting alone brings back songs without synced lyrics; their language is unknown.
-  assert.deepEqual(visible(false, true), sorted([...japanese, ...unsynced]));
-  // Turning off the Japanese setting alone brings back synced songs without Japanese.
-  assert.deepEqual(visible(true, false), sorted([...japanese, ...otherSynced]));
-  assert.deepEqual(visible(false, false), order);
+  assert.deepEqual(visible(false, 'ja'), sorted([...japanese, ...unsynced]));
+  // Every language brings back synced songs in other languages.
+  assert.deepEqual(visible(true, null), sorted([...japanese, ...otherSynced]));
+  assert.deepEqual(visible(false, null), order);
 });
 
 test('translation updates leave the songs the visibility consumers subscribe to untouched', () => {

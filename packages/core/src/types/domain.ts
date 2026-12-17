@@ -1,4 +1,5 @@
 import type { Quiz } from '@kashi-koi/shared/analysis';
+import type { SongLanguage } from '../lyrics/language';
 
 export type { Decoy, Quiz } from '@kashi-koi/shared/analysis';
 export type FogTile = 'fog' | 'half' | 'clear' | 'red';
@@ -25,6 +26,8 @@ export type SongLyrics = {
   timeline: Occurrence[];
   /** Some line has Japanese text. Derived with the sentences, so visibility checks stay O(1). */
   hasJapanese: boolean;
+  /** The Library's language for the song, guessed from its lines' scripts. Derived with `hasJapanese`. */
+  language: SongLanguage;
   sentences: Sentence[];
   sentenceTimeline: SentenceOccurrence[];
   analysis?: {

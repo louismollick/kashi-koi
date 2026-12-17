@@ -7,7 +7,9 @@ import {
   newShuffleSeed,
   useLibraryBrowse,
 } from '@kashi-koi/core/data/libraryBrowse';
+import { languageOptions } from '@kashi-koi/core/lyrics/language';
 import { libraryStore } from '@kashi-koi/core/store/libraryStore';
+import { settingsStore } from '@kashi-koi/core/store/settingsStore';
 import { colors } from '@kashi-koi/design/tokens';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMemo } from 'react';
@@ -76,9 +78,9 @@ function SearchField({ value, onChange }: { value: string; onChange: (value: str
 }
 
 /**
- * Everything in the library in one list: type buttons (All mixes albums, artists, songs and playlists), a sort and a
- * genre dropdown, then virtualized rows. On the desktop it is also the home, so Home's two shelves head it until a
- * search starts.
+ * Everything in the library in one list: type buttons (All mixes albums, artists, songs and playlists), a sort, a
+ * genre and a language dropdown, then virtualized rows. On the desktop it is also the home, so Home's two shelves head
+ * it until a search starts.
  */
 function LibraryScreen() {
   const { kind, sort, seed, genre, q: query } = Route.useSearch();
@@ -88,6 +90,7 @@ function LibraryScreen() {
     error = libraryStore((state) => state.error),
     synced = libraryStore((state) => state.songs.length > 0);
   const { items, genres, hidden } = useLibraryBrowse({ query, kind, sort, seed, genre: genre || null });
+  const language = settingsStore((state) => state.libraryLanguage);
   // Playing a song queues the songs as listed.
   const queue = useMemo(() => items.flatMap((item) => (item.kind === 'song' ? [item.id] : [])), [items]);
   const genreOptions = useMemo(
@@ -98,6 +101,17 @@ function LibraryScreen() {
       ...genres.map(([name]) => ({ value: name, label: name })),
     ],
     [genres, genre],
+  );
+  // The language is a setting, not part of the URL: it also decides what Home, search and queues show.
+  // Coral when it differs from the Japanese default, like a picked genre.
+  const languageDropdown = (
+    <Dropdown
+      label="Language"
+      value={language ?? ''}
+      options={languageOptions}
+      active={language !== 'ja'}
+      onChange={(value) => settingsStore.getState().setLibraryLanguage(value || null)}
+    />
   );
   const setSearch = (next: Partial<z.infer<typeof search>>) =>
     navigate({ search: (previous) => ({ ...previous, ...next }), replace: true });
@@ -155,7 +169,7 @@ function LibraryScreen() {
       <div
         className={
           desktop
-            ? 'mt-2 flex items-center gap-1.5 border-t-2 border-line px-[14px] pt-3 pb-2'
+            ? 'mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-2 border-t-2 border-line px-[14px] pt-3 pb-2'
             : 'flex items-center gap-1.5 px-[14px] pb-[10px]'
         }
       >
@@ -166,7 +180,7 @@ function LibraryScreen() {
         ))}
         {!desktop && <span className="ml-auto">{shuffleButton}</span>}
         {desktop && (
-          <span className="ml-auto flex items-center gap-[14px]">
+          <span className="ml-auto flex flex-wrap items-center justify-end gap-x-[14px] gap-y-2">
             <span className="flex items-center gap-1.5">
               {sortDropdown}
               {shuffleButton}
@@ -178,11 +192,12 @@ function LibraryScreen() {
               active={!!genre}
               onChange={(value) => setSearch({ genre: value })}
             />
+            {languageDropdown}
           </span>
         )}
       </div>
       {!desktop && (
-        <div className="flex items-center gap-4 border-y-2 border-line px-[14px] py-[7px]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-y-2 border-line px-[14px] py-[7px]">
           {sortDropdown}
           <Dropdown
             label="Genre"
@@ -191,9 +206,7 @@ function LibraryScreen() {
             active={!!genre}
             onChange={(value) => setSearch({ genre: value })}
           />
-          <span className="ml-auto">
-            <HiddenSongsRow inline count={hidden} kind={hiddenKind} />
-          </span>
+          {languageDropdown}
         </div>
       )}
       <div className="px-[14px] pt-1 pb-4">
@@ -208,7 +221,7 @@ function LibraryScreen() {
             {error}
           </Label>
         )}
-        {desktop && <HiddenSongsRow count={hidden} kind={hiddenKind} />}
+        <HiddenSongsRow count={hidden} kind={hiddenKind} />
         {items.length === 0 ? (
           empty
         ) : (

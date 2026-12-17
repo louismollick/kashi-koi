@@ -53,8 +53,12 @@ Lyrics with a timestamp per line, which is what the app needs to follow, mark an
 _Avoid_: Timed lyrics, LRC
 
 **Hidden song**:
-A song left out of browsing, search, Recently added and queues by one of two settings, both on by default: one hides songs without synced lyrics, the other hides songs whose synced lyrics have no Japanese line. Each works alone; a song without synced lyrics has no language to judge, so only the first hides it. An album or artist with no visible songs is hidden too. In Offline mode only downloads are listed, and only songs with synced Japanese lyrics can be downloaded, so the settings change nothing there unless a rescan later found a download without them.
+A song left out of browsing, search, Recently added and queues by one of two filters: the Settings toggle that hides songs without synced lyrics (on by default), and the Library language (Japanese by default), which hides synced songs in any other language. Each works alone; a song without synced lyrics has no language to judge, so only the toggle hides it. An album or artist with no visible songs is hidden too. In Offline mode only downloads are listed, and the language still applies to them: picking English hides Japanese downloads.
 _Avoid_: Filtered song, unsupported song
+
+**Song language**:
+The language a song is sung in, guessed on the device from the scripts in its synced lyrics: any kana makes it Japanese, Hangul Korean, kanji without kana Chinese, Latin letters English (romaji too), anything else Other. Navidrome's lyrics language tag is usually unknown, so the app does not use it. A song without synced lyrics has no language.
+_Avoid_: Locale, lang
 
 **Lyrics scan**:
 A pass over the whole library that checks each song for synced lyrics, translates them on iOS, and caches the result on the device, so hidden songs can be known without asking the server each time.

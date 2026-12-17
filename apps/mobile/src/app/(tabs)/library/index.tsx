@@ -4,7 +4,9 @@ import { useLocalSearchParams } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font } from '@/constants/theme';
+import { languageOptions } from '@kashi-koi/core/lyrics/language';
 import { libraryStore } from '@kashi-koi/core/store/libraryStore';
+import { settingsStore } from '@kashi-koi/core/store/settingsStore';
 import {
   type BrowseKind,
   type BrowseSort,
@@ -39,7 +41,7 @@ const sortOptions = browseSorts.map((value) => ({ value, label: browseSortLabels
 
 /**
  * Everything in the library in one recycled list: search, type buttons (All mixes albums, artists, songs and
- * playlists), a sort and a genre dropdown. Home's "More ▶" links open it with `kind` and `sort` params.
+ * playlists), a sort, a genre and a language dropdown. Home's "More ▶" links open it with `kind` and `sort` params.
  */
 export default function LibraryScreen() {
   const insets = useSafeAreaInsets();
@@ -63,6 +65,7 @@ export default function LibraryScreen() {
     error = libraryStore((state) => state.error),
     synced = libraryStore((state) => state.songs.length > 0);
   const { items, genres, hidden } = useLibraryBrowse({ query, kind, sort, seed, genre: genre || null });
+  const language = settingsStore((state) => state.libraryLanguage);
   const changeSort = (value: BrowseSort) => {
     if (value === 'shuffle') setSeed(newShuffleSeed());
     setSort(value);
@@ -145,7 +148,9 @@ export default function LibraryScreen() {
         style={[
           styles.row,
           {
-            gap: 16,
+            flexWrap: 'wrap',
+            columnGap: 16,
+            rowGap: 4,
             paddingHorizontal: 14,
             paddingVertical: 7,
             borderTopWidth: 2,
@@ -156,9 +161,14 @@ export default function LibraryScreen() {
       >
         <Dropdown label="Sort" value={sort} options={sortOptions} onChange={changeSort} />
         <Dropdown label="Genre" value={genre} options={genreOptions} active={!!genre} onChange={setGenre} />
-        <View style={{ marginLeft: 'auto' }}>
-          <HiddenSongsRow inline count={hidden} kind={kind === 'playlists' ? 'playlists' : 'songs'} />
-        </View>
+        {/* Coral when it differs from the Japanese default, like a picked genre. */}
+        <Dropdown
+          label="Language"
+          value={language ?? ''}
+          options={languageOptions}
+          active={language !== 'ja'}
+          onChange={(value) => settingsStore.getState().setLibraryLanguage(value || null)}
+        />
       </View>
       <FlashList
         data={items}
@@ -175,6 +185,7 @@ export default function LibraryScreen() {
               </Label>
             )}
             {error && <Label style={{ fontSize: 14, color: colors.red, paddingVertical: 8 }}>{error}</Label>}
+            <HiddenSongsRow count={hidden} kind={kind === 'playlists' ? 'playlists' : 'songs'} />
           </>
         }
         ListEmptyComponent={empty}
