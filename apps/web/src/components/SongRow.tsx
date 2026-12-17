@@ -63,7 +63,8 @@ function NowPlaying({ playing, toggles }: { playing: boolean; toggles: boolean }
 /**
  * A song in the Library, Home, an album's numbered list or Up next: cover (or track number), title, `subtitle`
  * (default the artist) and its percentage over its fog strip. Clicking plays it with `queue` (stable ids, default
- * just this song) as the queue, unless `onPress` overrides it; `from` is what the Library's Recents records.
+ * just this song) as the queue, unless `onPress` overrides it; `from` is what the Library's Recently played sort
+ * records.
  * `accessory` sits at the right edge, like Up next's drag handle. The current song shows an equalizer instead of its
  * number (or over its cover) and a coral title; on the desktop, clicking it pauses or resumes instead of restarting it.
  * Right-click, a long press or the hover "more" button (desktop) opens the song menu; Up next rows pass `menuPosition`

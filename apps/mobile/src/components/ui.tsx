@@ -347,8 +347,8 @@ export function PixelButton({
 }
 
 /**
- * A plain text dropdown ("Recents ▾"): the label and a chevron; tapping opens a sheet of the options. `active` shows
- * the label in coral, for a filter that narrows the list.
+ * A plain text dropdown ("Recently played ▾"): the label and a chevron; tapping opens a sheet of the options. `active`
+ * shows the label in coral, for a filter that narrows the list.
  */
 export function Dropdown<T extends string>({
   value,

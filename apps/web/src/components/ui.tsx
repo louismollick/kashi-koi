@@ -332,8 +332,8 @@ export function PixelButton({
 }
 
 /**
- * A plain text dropdown ("Recents ▾"): the label and a chevron over an invisible native select, so phones get their
- * own picker. `active` shows the label in coral, for a filter that narrows the list.
+ * A plain text dropdown ("Recently played ▾"): the label and a chevron over an invisible native select, so phones get
+ * their own picker. `active` shows the label in coral, for a filter that narrows the list.
  */
 export function Dropdown<T extends string>({
   value,

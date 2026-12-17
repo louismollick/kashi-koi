@@ -19,7 +19,7 @@ export type BrowseKind = (typeof browseKinds)[number];
 export const browseSorts = ['recents', 'added', 'played', 'name'] as const;
 export type BrowseSort = (typeof browseSorts)[number];
 export const browseSortLabels: Record<BrowseSort, string> = {
-  recents: 'Recents',
+  recents: 'Recently played',
   added: 'Recently added',
   played: 'Most played',
   name: 'A to Z',
@@ -64,8 +64,8 @@ const collator = new Intl.Collator('ja', { numeric: true, sensitivity: 'base' })
 
 /**
  * The Library list for a type, genre and sort. A genre keeps songs tagged with it, and albums, artists and playlists
- * holding such a song; their counts then count only those songs. Recents puts what was played from most recently
- * first (songs also count their own last play), then everything else newest first.
+ * holding such a song; their counts then count only those songs. Recently played puts what was played from most
+ * recently first (songs also count their own last play), then everything else newest first.
  */
 export function browseLibrary(
   source: BrowseSource,
