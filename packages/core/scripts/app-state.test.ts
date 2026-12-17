@@ -1835,7 +1835,7 @@ test('retimed lyrics cache choices for the sentence now under the current line',
   assert.ok(appStore.getState().run.choices[sentence.id]?.length);
 });
 
-test('tapping a line of unsynced lyrics does not seek', () => {
+test('jumping to a line that starts after the song ends does not seek', () => {
   const lyrics = songLyrics[firstSong.id]!,
     endMs = firstSong.duration * 1000;
   // Every line starts after the song ends, so seeking to one would end the song.
