@@ -539,9 +539,14 @@ export const appStore = create<AppState>()(
         if (get().positionMs > 3000) get().restartRun();
         else get().previousSong();
       },
+      // A line that starts at or after the song's end does nothing: seeking there would finish the song.
       jumpToLine: (index) => {
-        const timeline = getLyrics(get().songId).timeline;
-        if (timeline.length) get().seek(index < 0 ? 0 : timeline[Math.min(index, timeline.length - 1)]!.startMs);
+        const timeline = getLyrics(get().songId).timeline,
+          { durationMs } = get();
+        if (!timeline.length) return;
+        const startMs = index < 0 ? 0 : timeline[Math.min(index, timeline.length - 1)]!.startMs;
+        if (durationMs > 0 && startMs >= durationMs) return;
+        get().seek(startMs);
       },
       // Seeking starts a new pass and releases any held answer.
       seek: (position) => {

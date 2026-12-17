@@ -1,6 +1,7 @@
 import { canExplain } from '@kashi-koi/core/analysis/breakdowns';
 import { analysisRequests } from '@kashi-koi/core/analysis/fetcher';
 import { useSkipTarget } from '@kashi-koi/core/data/skipTarget';
+import { isUnsynced } from '@kashi-koi/core/navidrome/lyrics';
 import { appStore } from '@kashi-koi/core/store/appStore';
 import {
   currentSentence,
@@ -34,7 +35,10 @@ import { SpeedButton } from './SpeedButton';
 import { UpNext } from './UpNext';
 import { Button, IconButton, Label, PixelButton } from './ui';
 
-/** One tappable listen-mode lyric; a click jumps to the line. Takes only primitives so the memo skips untouched rows. */
+/**
+ * One listen-mode lyric; a click jumps to the line. Unsynced lyrics (`seekable` false) render as plain text, since
+ * there is no line position to jump to. Takes only primitives so the memo skips untouched rows.
+ */
 const ListenRow = memo(function ListenRow({
   line,
   index,
@@ -42,6 +46,7 @@ const ListenRow = memo(function ListenRow({
   furigana,
   translation,
   marked,
+  seekable,
 }: {
   line: Line;
   index: number;
@@ -49,7 +54,10 @@ const ListenRow = memo(function ListenRow({
   furigana: boolean;
   translation?: string;
   marked: boolean;
+  seekable: boolean;
 }) {
+  const row = <LyricRow line={line} current={current} furigana={furigana} translation={translation} marked={marked} />;
+  if (!seekable) return row;
   return (
     <button
       type="button"
@@ -57,7 +65,7 @@ const ListenRow = memo(function ListenRow({
       onClick={() => appStore.getState().jumpToLine(index)}
       className="block w-full text-left transition-[filter] hover:brightness-125"
     >
-      <LyricRow line={line} current={current} furigana={furigana} translation={translation} marked={marked} />
+      {row}
     </button>
   );
 });
@@ -124,6 +132,7 @@ function PlayerBody({ song }: { song: Song }) {
       ) ?? [],
     [lyrics],
   );
+  const seekable = !isUnsynced(timeline, song.duration * 1000);
   const translated = hasTranslations(songId);
   const sentences = lyrics?.sentenceTimeline ?? [];
   // While the quiz holds a sentence, it stays current even if playback has moved past its last line.
@@ -251,6 +260,7 @@ function PlayerBody({ song }: { song: Song }) {
                   furigana={showTranslations}
                   translation={translation}
                   marked={!!sentence && reviewed.has(sentence.sentenceId)}
+                  seekable={seekable}
                 />
               );
             })}

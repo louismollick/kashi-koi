@@ -37,3 +37,7 @@ export function currentOccurrence(timeline: Occurrence[], positionMs: number) {
   }
   return index;
 }
+
+/** Lyrics whose timestamps the song never reaches (seen with broken tags that time every line past the end). They can't follow playback, so the player shows them as plain text. */
+export const isUnsynced = (timeline: Occurrence[], durationMs: number) =>
+  timeline.length > 0 && timeline[0]!.startMs >= durationMs;
