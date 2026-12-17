@@ -56,7 +56,16 @@ const ListenRow = memo(function ListenRow({
   marked: boolean;
   seekable: boolean;
 }) {
-  const row = <LyricRow line={line} current={current} furigana={furigana} translation={translation} marked={marked} />;
+  const row = (
+    <LyricRow
+      line={line}
+      current={current}
+      furigana={furigana}
+      translation={translation}
+      marked={marked}
+      unsynced={!seekable}
+    />
+  );
   if (!seekable) return row;
   return (
     <button

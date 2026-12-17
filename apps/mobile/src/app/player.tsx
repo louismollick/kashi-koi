@@ -135,7 +135,14 @@ const ListenRow = memo(function ListenRow({
         explainId ? () => router.push({ pathname: '/breakdown', params: { songId, sentenceId: explainId } }) : undefined
       }
     >
-      <LyricRow line={line} current={current} furigana={furigana} translation={translation} marked={marked} />
+      <LyricRow
+        line={line}
+        current={current}
+        furigana={furigana}
+        translation={translation}
+        marked={marked}
+        unsynced={!seekable}
+      />
     </Pressable>
   );
 });

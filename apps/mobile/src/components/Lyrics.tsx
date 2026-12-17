@@ -9,7 +9,8 @@ import type { LayoutChangeEvent } from 'react-native';
 import type { Line } from '@kashi-koi/core/types/domain';
 
 /**
- * Plain lyric for listen mode and the edit drawer: big and white when current, small and dim otherwise. `marked` adds the
+ * Plain lyric for listen mode and the edit drawer: big and white when current, small and dim otherwise.
+ * `unsynced` keeps it small but white, for lyrics that never have a current line. `marked` adds the
  * in-review dot in the left gutter. `translation` renders below the line when given (unless it only repeats the
  * line, like a "♪" intro), so callers decide whether a translation belongs to this line or to the sentence it ends. Memoized: it re-renders only when one of its
  * props changes, so pass primitives and stable objects.
@@ -20,14 +21,16 @@ export const LyricRow = memo(function LyricRow({
   furigana,
   translation,
   marked = false,
+  unsynced = false,
 }: {
   line: Line;
   current: boolean;
   furigana: boolean;
   translation?: string;
   marked?: boolean;
+  unsynced?: boolean;
 }) {
-  const color = current ? colors.text : '#4a4c68',
+  const color = current || unsynced ? colors.text : '#4a4c68',
     size = current ? 30 : 19;
   return (
     <View>
