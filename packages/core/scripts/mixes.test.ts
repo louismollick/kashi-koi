@@ -45,6 +45,16 @@ test('The four biggest genres with enough songs follow the moods, sentence-cased
   assert.equal(buildMixes(songs)[1]!.songIds.length, 22, 'a song counts toward each of its genres');
 });
 
+test('Tiles show different albums when the mixes allow it', () => {
+  const songs = [
+    ...many('a', 8, { moods: ['energetic', 'happy'], albumId: 'shared' }),
+    ...many('b', 8, { moods: ['happy'], albumId: 'other' }),
+  ];
+  const [energetic, happy] = buildMixes(songs);
+  assert.equal(energetic!.coverSongId, 'a0');
+  assert.equal(happy!.coverSongId, 'b0');
+});
+
 test('No mixes without tags', () => {
   assert.deepEqual(buildMixes(many('x', 20, {})), []);
 });

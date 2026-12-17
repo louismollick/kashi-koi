@@ -61,10 +61,10 @@ function QuickTile({ song, queue }: { song: Song; queue: string[] }) {
   );
 }
 
-/** One mix: its first song's cover, its title and song count. Plays every song in it, shuffled. */
+/** One mix: a cover from one of its songs, its title and song count. Plays every song in it, shuffled. */
 function MixTile({ mix }: { mix: Mix }) {
   const router = useRouter();
-  const first = getSong(mix.songIds[0]!);
+  const first = getSong(mix.coverSongId);
   return (
     <Pressable
       accessibilityRole="button"

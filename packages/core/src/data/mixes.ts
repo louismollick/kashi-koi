@@ -1,7 +1,10 @@
 import type { Song } from '../types/domain';
 
-/** A Home mix: every visible song with one mood label, or with one of the biggest genres. */
-export type Mix = { id: string; title: string; songIds: string[] };
+/**
+ * A Home mix: every visible song with one mood label, or with one of the biggest genres. `coverSongId` is the song
+ * whose cover the tile shows.
+ */
+export type Mix = { id: string; title: string; songIds: string[]; coverSongId: string };
 
 /** Known moods in display order; labels the tagger adds later follow, A to Z. */
 const moodOrder = ['energetic', 'chill', 'happy', 'sad', 'aggressive', 'danceable'];
@@ -37,5 +40,12 @@ export function buildMixes(songs: Song[]): Mix[] {
     .sort(([a, x], [b, y]) => y.length - x.length || a.localeCompare(b))
     .slice(0, GENRE_MIXES)
     .map(([genre, songIds]) => ({ id: `genre:${genre}`, title: capitalize(genre), songIds }));
-  return [...moods, ...genres];
+  // Each tile shows the first album no earlier tile shows, so neighbouring tiles don't repeat one cover.
+  const albums = new Map(songs.map((song) => [song.id, song.albumId]));
+  const used = new Set<string>();
+  return [...moods, ...genres].map((mix) => {
+    const coverSongId = mix.songIds.find((id) => !used.has(albums.get(id)!)) ?? mix.songIds[0]!;
+    used.add(albums.get(coverSongId)!);
+    return { ...mix, coverSongId };
+  });
 }
