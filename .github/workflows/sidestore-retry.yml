@@ -33,14 +33,15 @@ jobs:
     steps:
       - run: |
           # Failed jobs of the run's latest attempt, and whether every one failed for want of a machine.
+          # An API error fails this job (exit 1) rather than passing for "another reason".
           only_no_machine() {
-            local jobs
+            local jobs messages
             jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" \
-              --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .id')
+              --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .id') || exit 1
             [ -n "$jobs" ] || return 1
             for job in $jobs; do
-              grep -q 'not acquired by Runner' <<<"$(gh api "repos/$GH_REPO/check-runs/$job/annotations" \
-                --jq '.[].message')" || return 1
+              messages=$(gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message') || exit 1
+              grep -q 'not acquired by Runner' <<<"$messages" || return 1
             done
           }
           for try in $(seq 0 12); do
