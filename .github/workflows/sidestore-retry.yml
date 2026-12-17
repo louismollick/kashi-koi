@@ -39,17 +39,20 @@ jobs:
                 --jq '.[].message')" || return 1
             done
           }
-          for try in $(seq 1 12); do
-            # A rerun of a replaced run would cancel the newer one: they share a concurrency group.
+          for try in $(seq 0 12); do
+            [ "$(gh run view "$RUN_ID" --json conclusion --jq .conclusion)" != success ] || exit 0
+            only_no_machine || { echo "::notice::Run $RUN_ID failed for another reason; not retrying."; exit 0; }
+            [ "$try" -lt 12 ] || { echo "::error::Run $RUN_ID still had no machine after 12 retries."; exit 1; }
+            # Last, right before the rerun: a rerun of a replaced run would cancel the newer one,
+            # since they share a concurrency group.
             newest=$(gh run list --workflow sidestore.yml --branch main --event push --limit 1 \
               --json databaseId --jq '.[0].databaseId')
             [ "$newest" = "$RUN_ID" ] || { echo "::notice::A newer push replaced run $RUN_ID."; exit 0; }
-            [ "$(gh run view "$RUN_ID" --json conclusion --jq .conclusion)" != success ] || exit 0
-            only_no_machine || { echo "::notice::Run $RUN_ID failed for another reason; not retrying."; exit 0; }
-            echo "Retry $try: no machine picked up run $RUN_ID."
+            echo "Retry $((try + 1)): no machine picked up run $RUN_ID."
             gh run rerun "$RUN_ID" --failed
+            # Waits out API errors too: a run still in progress would look like a real failure above.
             sleep 30
-            gh run watch "$RUN_ID" --interval 60 >/dev/null || true
+            until [ "$(gh run view "$RUN_ID" --json status --jq .status 2>/dev/null)" = completed ]; do
+              sleep 60
+            done
           done
-          echo "::error::Run $RUN_ID still had no machine after 12 retries."
-          exit 1
