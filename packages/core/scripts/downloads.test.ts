@@ -97,7 +97,7 @@ test('eligibility uses synced Japanese lyrics for every target and album ownersh
       }),
     },
   });
-  settingsStore.setState({ hideSongsWithoutSyncedLyrics: false, hideSongsWithoutJapanese: false });
+  settingsStore.setState({ hideSongsWithoutSyncedLyrics: false, libraryLanguage: null });
   assert.deepEqual(eligibleSongs({ kind: 'song', id: 'dawn' }), [credited]);
   assert.equal(eligibleSongs({ kind: 'song', id: 'english' }).length, 0);
   assert.equal(eligibleSongs({ kind: 'song', id: 'missing' }).length, 0);
@@ -315,7 +315,7 @@ test('offline visibility, lyric hidden counts, album queue steps and review read
   });
   settingsStore.setState({ offlineMode: true });
   await cancelDownloads();
-  const filters = { hideUnsynced: false, hideNonJapanese: false, downloadedOnly: true };
+  const filters = { hideUnsynced: false, language: null, downloadedOnly: true };
   assert.deepEqual(
     getVisibleSongs(songs, filters).map((song) => song.id),
     ['dawn', 'rain'],

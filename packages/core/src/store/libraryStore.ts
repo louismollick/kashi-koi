@@ -181,6 +181,7 @@ function applySongTranslations(
     song.sentences &&
     song.sentenceTimeline &&
     song.hasJapanese !== undefined &&
+    song.language !== undefined &&
     !lines.some((line, index) => line !== song.lines[index]) &&
     !song.analysis &&
     !analyses[song.fingerprint]

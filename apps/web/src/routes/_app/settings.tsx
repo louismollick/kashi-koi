@@ -108,7 +108,6 @@ function SettingsScreen() {
     [accountError, setAccountError] = useState<string | null>(null);
   const answerTime = settingsStore((state) => state.answerTime);
   const hiding = settingsStore((state) => state.hideSongsWithoutSyncedLyrics),
-    hidingNonJapanese = settingsStore((state) => state.hideSongsWithoutJapanese),
     lastSync = settingsStore((state) => state.lastSyncAt),
     lastScan = settingsStore((state) => state.lastScanAt);
   const library = libraryStore((state) => state.songs),
@@ -187,13 +186,6 @@ function SettingsScreen() {
               label="Hide songs without synced lyrics"
               on={hiding}
               onPress={() => settingsStore.getState().toggleHideSongsWithoutSyncedLyrics()}
-            />
-          </Row>
-          <Row label="Hide songs without Japanese">
-            <PixelToggle
-              label="Hide songs without Japanese lyrics"
-              on={hidingNonJapanese}
-              onPress={() => settingsStore.getState().toggleHideSongsWithoutJapanese()}
             />
           </Row>
           <Row

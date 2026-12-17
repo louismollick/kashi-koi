@@ -1,27 +1,21 @@
 import { useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
 import { settingsStore } from '@kashi-koi/core/store/settingsStore';
 import { colors } from '@kashi-koi/design/tokens';
-import { cn } from '@/lib/cn';
 import { Label } from './ui';
 
-/**
- * Thin row that turns the library filters (synced, Japanese) off together, or back on. `inline` drops the row's
- * full width and height, for the Library's sort bar.
- */
+/** Thin row that turns the library filters (synced lyrics, language) off together, or back on (to Japanese). */
 export function HiddenSongsRow({
   count,
   kind = 'songs',
   album = false,
-  inline = false,
 }: {
   count: number;
   kind?: 'songs' | 'albums' | 'artists' | 'playlists';
   album?: boolean;
-  inline?: boolean;
 }) {
   const filters = useLibraryFilters();
   if (!count) return null;
-  const hiding = filters.hideUnsynced || filters.hideNonJapanese;
+  const hiding = filters.hideUnsynced || filters.language !== null;
   const noun = count === 1 ? kind.slice(0, -1) : kind;
   const description = !hiding
     ? 'Showing all songs'
@@ -36,9 +30,9 @@ export function HiddenSongsRow({
       onClick={() => {
         const state = settingsStore.getState();
         if (state.hideSongsWithoutSyncedLyrics === hiding) state.toggleHideSongsWithoutSyncedLyrics();
-        if (state.hideSongsWithoutJapanese === hiding) state.toggleHideSongsWithoutJapanese();
+        state.setLibraryLanguage(hiding ? null : 'ja');
       }}
-      className={cn('flex items-center text-left active:opacity-70', !inline && 'min-h-9 w-full')}
+      className="flex min-h-9 w-full items-center text-left active:opacity-70"
     >
       <Label muted className="text-[13px]">
         {description} ·{' '}

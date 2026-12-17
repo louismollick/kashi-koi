@@ -2,6 +2,7 @@ import { fingerprint } from '@kashi-koi/shared/fingerprint';
 import { songAnalysisSchema, validateAnalysis, validateQuizzes, type SongAnalysis } from '@kashi-koi/shared/analysis';
 import { isJapanese } from '../japanese/text';
 import type { Sentence, SentenceOccurrence, SongLyrics } from '../types/domain';
+import { detectSongLanguage } from './language';
 
 export type LyricsInput = Pick<SongLyrics, 'songId' | 'lines' | 'timeline'> & Partial<SongLyrics>;
 const text = (line: SongLyrics['lines'][number]) => line.segments.map((segment) => segment.text).join('');
@@ -50,6 +51,7 @@ export function withSentences(lyrics: LyricsInput, analysis?: SongAnalysis): Son
     ...lyrics,
     fingerprint: hash,
     hasJapanese: lyrics.lines.some((line) => isJapanese(text(line))),
+    language: detectSongLanguage(lyrics.lines.map(text).join('\n')),
     timeline: lyrics.timeline.map(({ translation: _old, ...occurrence }, index) =>
       accepted ? { ...occurrence, translation: accepted.lines[index] } : occurrence,
     ),

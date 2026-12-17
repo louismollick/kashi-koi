@@ -233,7 +233,7 @@ test('queue persists unique Japanese texts and applies them across shared lines 
 });
 
 test('playing song and album queue have priority over the library backlog', async (t) => {
-  libraryStore.getState().setLibrary(makeLibrary([['日'], ['月'], ['星']]));
+  libraryStore.getState().setLibrary(makeLibrary([['ひ'], ['つき'], ['ほし']]));
   const batches: string[][] = [];
   setTranslator(
     {
@@ -248,9 +248,9 @@ test('playing song and album queue have priority over the library backlog', asyn
   t.mock.method(Math, 'random', () => 0.99);
   appStore.getState().startSong('2');
   await setTranslationForeground(true);
-  assert.deepEqual(batches, [['星'], ['日'], ['月']]);
+  assert.deepEqual(batches, [['ほし'], ['ひ'], ['つき']]);
   await pauseTranslations(true);
-  const library = makeLibrary([['日'], ['月'], ['星']]);
+  const library = makeLibrary([['ひ'], ['つき'], ['ほし']]);
   library.songs[0]!.albumId = 'other';
   library.lyrics = Object.fromEntries(
     Object.entries(library.lyrics).map(([id, lyrics]) => [id, withSentences(lyrics)]),
@@ -259,7 +259,7 @@ test('playing song and album queue have priority over the library backlog', asyn
   batches.length = 0;
   appStore.getState().startAlbum('album');
   await resumeTranslations();
-  assert.deepEqual(batches, [['月'], ['星'], ['日']]);
+  assert.deepEqual(batches, [['つき'], ['ほし'], ['ひ']]);
 });
 
 test('a platform without downloadable translation can word the hint itself', async () => {

@@ -1,13 +1,15 @@
 import { useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { downloadStore, isDownloaded } from '../downloads/store';
+import type { SongLanguage } from '../lyrics/language';
 import { libraryStore } from '../store/libraryStore';
 import { settingsStore } from '../store/settingsStore';
 import type { Album, Artist, Song } from '../types/domain';
 
 export type LibraryFilters = {
   hideUnsynced: boolean;
-  hideNonJapanese: boolean;
+  /** Show only synced songs in this language; null shows every language. */
+  language: SongLanguage | null;
   downloadedOnly?: boolean;
   /** Count lyric-hidden songs against the downloaded set without counting unavailable songs. */
   countHiddenOnly?: boolean;
@@ -18,7 +20,7 @@ export const isSongAvailable = (songId: string) => !settingsStore.getState().off
 const filtersFromSettings = (state: ReturnType<typeof settingsStore.getState>): LibraryFilters => ({
   downloadedOnly: state.offlineMode,
   hideUnsynced: state.hideSongsWithoutSyncedLyrics,
-  hideNonJapanese: state.hideSongsWithoutJapanese,
+  language: state.libraryLanguage,
 });
 
 /** The current settings as filters, for code outside React. */
@@ -37,24 +39,33 @@ export function hasJapaneseLyrics(songId: string) {
   return state.bySong[songId]?.lyricsStatus === 'synced' && !!state.lyrics[songId]?.hasJapanese;
 }
 
-/** Filters behind the "hidden" count: the active ones, or both when showing everything so the row can offer to hide again. */
+/** The language a song's synced lyrics read as, or undefined until they are loaded. */
+export function songLanguage(songId: string) {
+  const state = libraryStore.getState();
+  return state.bySong[songId]?.lyricsStatus === 'synced' ? state.lyrics[songId]?.language : undefined;
+}
+
+/**
+ * Filters behind the "hidden" count: the active ones, or both (Japanese for the language) when showing everything so
+ * the row can offer to hide again.
+ */
 export const countedFilters = (filters: LibraryFilters): LibraryFilters => ({
   ...filters,
-  hideUnsynced: filters.hideUnsynced || !filters.hideNonJapanese,
-  hideNonJapanese: filters.hideNonJapanese || !filters.hideUnsynced,
+  hideUnsynced: filters.hideUnsynced || filters.language === null,
+  language: filters.language ?? (filters.hideUnsynced ? null : 'ja'),
   countHiddenOnly: true,
 });
 
 /**
  * Either enabled filter can hide a song, each on its own: the synced filter hides songs without synced lyrics, and the
- * Japanese filter hides synced songs with no Japanese line. A song without synced lyrics has no language to judge, so
- * only the synced filter decides it.
+ * language hides synced songs in another language. A song without synced lyrics has no language to judge, so only the
+ * synced filter decides it.
  */
 export function isHiddenSong(song: Song, filters: LibraryFilters) {
   if ((filters.downloadedOnly ?? settingsStore.getState().offlineMode) && !isDownloaded(song.id))
     return !filters.countHiddenOnly;
   if (song.lyricsStatus !== 'synced') return filters.hideUnsynced;
-  return filters.hideNonJapanese && !hasJapaneseLyrics(song.id);
+  return filters.language !== null && songLanguage(song.id) !== filters.language;
 }
 
 /** Use for browsing, Recently added and queue candidates in their existing order. */
