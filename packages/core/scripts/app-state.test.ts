@@ -1834,3 +1834,20 @@ test('retimed lyrics cache choices for the sentence now under the current line',
   assert.ok(sentence?.translation);
   assert.ok(appStore.getState().run.choices[sentence.id]?.length);
 });
+
+test('tapping a line of unsynced lyrics does not seek', () => {
+  const lyrics = songLyrics[firstSong.id]!,
+    endMs = firstSong.duration * 1000;
+  // Every line starts after the song ends, so seeking to one would end the song.
+  const timeline = lyrics.timeline.map((occurrence, index) => ({
+    ...occurrence,
+    startMs: endMs + index * 1000,
+    endMs: endMs + index * 1000 + 1000,
+  }));
+  libraryStore.setState((state) => ({ lyrics: { ...state.lyrics, [firstSong.id]: { ...lyrics, timeline } } }));
+  appStore.setState({ positionMs: 5000 });
+  appStore.getState().jumpToLine(1);
+  assert.equal(appStore.getState().songId, firstSong.id);
+  assert.equal(appStore.getState().positionMs, 5000);
+  assert.equal(appStore.getState().lineIndex, 3);
+});

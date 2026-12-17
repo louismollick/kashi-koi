@@ -10,7 +10,7 @@ import {
   SubsonicError,
   type Session,
 } from '../src/navidrome/subsonic';
-import { currentOccurrence, pickEntry, toSongLyrics } from '../src/navidrome/lyrics';
+import { currentOccurrence, isUnsynced, pickEntry, toSongLyrics } from '../src/navidrome/lyrics';
 
 const session: Session = { url: 'https://music.test/sub', username: '日本 user', token: 'abc', salt: 'fixed' };
 test('server URLs preserve subpaths and explicit HTTP', () => {
@@ -155,4 +155,20 @@ test('library sync carries lyrics status and local played times only for survivi
   assert.equal(result.songs[0]!.played, songs[0]!.played);
   assert.equal(result.songs[1]!.lyricsStatus, 'unchecked');
   assert.deepEqual(Object.keys(result.lyrics), [songs[0]!.id]);
+});
+
+test('lyrics with no usable timing count as unsynced', () => {
+  const timeline = (...starts: number[]) =>
+    toSongLyrics('s', { synced: true, line: starts.map((start, i) => ({ start, value: `line ${i}` })) }, 10000)
+      .timeline;
+  assert.equal(isUnsynced(timeline(1000, 4000, 8000), 10000), false);
+  // Every line at one timestamp, as taggers write plain lyrics into an LRC.
+  assert.equal(isUnsynced(timeline(0, 0, 0), 10000), true);
+  // Every line after the song ends, so a tap would seek to the end and skip the song.
+  assert.equal(isUnsynced(timeline(12000, 15000), 10000), true);
+  assert.equal(isUnsynced(timeline(8000, 15000), 10000), false);
+  // An unknown duration says nothing about the end; one line has nothing to compare against.
+  assert.equal(isUnsynced(timeline(12000, 15000), 0), false);
+  assert.equal(isUnsynced(timeline(5000), 10000), false);
+  assert.equal(isUnsynced([], 10000), false);
 });

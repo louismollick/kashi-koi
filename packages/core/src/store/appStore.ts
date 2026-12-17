@@ -13,7 +13,7 @@ import { applyAnswer, quizSentences } from '../lyrics/fog';
 import { prioritizeAnalyses, analysisRequests } from '../analysis/fetcher';
 import { prioritizeTranslations } from '../japanese/translate';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
-import { currentOccurrence } from '../navidrome/lyrics';
+import { currentOccurrence, isUnsynced } from '../navidrome/lyrics';
 import { create } from 'zustand';
 import {
   getAlbumSongs,
@@ -539,8 +539,11 @@ export const appStore = create<AppState>()(
         if (get().positionMs > 3000) get().restartRun();
         else get().previousSong();
       },
+      // Unsynced lyrics have no line positions to jump to, so this does nothing for them.
       jumpToLine: (index) => {
-        const timeline = getLyrics(get().songId).timeline;
+        const songId = get().songId,
+          timeline = getLyrics(songId).timeline;
+        if (isUnsynced(timeline, (getSong(songId)?.duration ?? 0) * 1000)) return;
         if (timeline.length) get().seek(index < 0 ? 0 : timeline[Math.min(index, timeline.length - 1)]!.startMs);
       },
       // Seeking starts a new pass and releases any held answer.

@@ -19,6 +19,7 @@ import {
   sentenceOccurrenceAt,
   songAnalysisInfo,
 } from '@kashi-koi/core/store/libraryStore';
+import { isUnsynced } from '@kashi-koi/core/navidrome/lyrics';
 import { appStore } from '@kashi-koi/core/store/appStore';
 import { settingsStore } from '@kashi-koi/core/store/settingsStore';
 import { SpeedButton } from '@/components/SpeedButton';
@@ -98,9 +99,10 @@ function RunEndToast({ style }: { style?: ViewStyle }) {
 }
 
 /**
- * One tappable listen-mode lyric. Tap jumps to the line; long press (when `explainId` is set) opens that sentence's
- * breakdown. It takes only primitives and stable objects and calls the stores itself, so the memo skips every row
- * whose own props did not change when the current line moves.
+ * One tappable listen-mode lyric. Tap jumps to the line, except in unsynced lyrics (`seekable` false), which have no
+ * line position to jump to; long press (when `explainId` is set) opens that sentence's breakdown. It takes only
+ * primitives and stable objects and calls the stores itself, so the memo skips every row whose own props did not
+ * change when the current line moves.
  */
 const ListenRow = memo(function ListenRow({
   line,
@@ -111,6 +113,7 @@ const ListenRow = memo(function ListenRow({
   translation,
   marked,
   explainId,
+  seekable,
 }: {
   line: Line;
   index: number;
@@ -120,13 +123,14 @@ const ListenRow = memo(function ListenRow({
   translation?: string;
   marked: boolean;
   explainId?: string;
+  seekable: boolean;
 }) {
   const router = useRouter();
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Play line ${index + 1}`}
-      onPress={() => appStore.getState().jumpToLine(index)}
+      accessibilityRole={seekable || explainId ? 'button' : 'text'}
+      accessibilityLabel={seekable ? `Play line ${index + 1}` : undefined}
+      onPress={seekable ? () => appStore.getState().jumpToLine(index) : undefined}
       onLongPress={
         explainId ? () => router.push({ pathname: '/breakdown', params: { songId, sentenceId: explainId } }) : undefined
       }
@@ -235,6 +239,7 @@ export default function PlayerScreen() {
       ) ?? [],
     [lyrics],
   );
+  const seekable = !isUnsynced(timeline, (song?.duration ?? 0) * 1000);
   const translationsReady =
     hasTranslations(songId) &&
     (quizToggle || useAnalysis || lines.every((line) => !isJapanese(getLineText(line)) || !!line.translation));
@@ -405,6 +410,7 @@ export default function PlayerScreen() {
                     translation={translation}
                     marked={!!sentence && reviewed.has(sentence.sentenceId)}
                     explainId={explainable && sentence ? sentence.sentenceId : undefined}
+                    seekable={seekable}
                   />
                 );
               })}
