@@ -9,9 +9,11 @@ import { IconButton, Label, PixelToggle } from './ui';
 export const noAnalysis = 'No song analysis yet';
 
 /**
- * "Quiz" and its switch. Off and disabled until the song has an analysis to quiz from. With `compactBelow`, inside a
- * narrow `@container` (under 580px, the desktop transport in a small window, where the song times also hide) the switch goes and the word itself is
- * the toggle: lavender when off, gold when on.
+ * "Quiz" and its switch. Off and disabled until the song has an analysis to quiz from. On the phone the word sits above
+ * the switch, so the item is no wider than the switch. `compactBelow` is the desktop bar: the word sits beside the
+ * switch, which keeps the switch level with the bar's icons, and inside a narrow `@container` (under 580px, the
+ * desktop transport in a small window, where the song times also hide) the switch goes and the word itself is the
+ * toggle: lavender when off, gold when on.
  */
 export function QuizSwitch({ song, compactBelow = false }: { song: Song; compactBelow?: boolean }) {
   const quizToggle = appStore((state) => state.quizToggle);
@@ -27,7 +29,7 @@ export function QuizSwitch({ song, compactBelow = false }: { song: Song; compact
       className={
         compactBelow
           ? 'flex cursor-pointer items-center gap-2 @max-[580px]:hidden'
-          : 'flex cursor-pointer items-center gap-2'
+          : 'flex cursor-pointer flex-col items-center gap-1'
       }
       title="Quiz mode (Q)"
     >
