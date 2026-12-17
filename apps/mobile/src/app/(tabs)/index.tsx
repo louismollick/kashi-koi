@@ -8,6 +8,7 @@ import { useDueCount } from '@/hooks/useDueCount';
 import { KoiCount } from '@/components/Fog';
 import { useHarborArt } from '@/components/Harbor';
 import { HomeShelves } from '@/components/HomeShelves';
+import { UpdateTag } from '@/components/Header';
 import { Mascot } from '@/components/Mascot';
 import { ReviewChip } from '@/components/ReviewChip';
 import { IconButton, Tag, styles } from '@/components/ui';
@@ -63,6 +64,7 @@ function Hud() {
             <Tag fill={colors.slate}>Offline</Tag>
           </Pressable>
         )}
+        <UpdateTag />
         <IconButton
           plain
           name="settings"

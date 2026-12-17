@@ -31,7 +31,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { useFonts } from 'expo-font';
 import { colors, fontFiles } from '@/constants/theme';
 import { BootScreen } from '@/components/BootScreen';
-import { fetchUpdate } from '@/updates';
+import { checkForUpdate } from '@/updates';
 
 // Install the platform pieces core calls through: library database, secret storage, translator, downloads.
 setLibraryDb(sqliteLibraryDb);
@@ -75,8 +75,11 @@ export default function RootLayout() {
     };
     // Settings first: it seeds itself from the learning blob before that store rewrites it.
     const settings = hydrateSettings(storage);
-    // The update check needs Offline mode, a setting, but nothing after it.
-    void settings.then(fetchUpdate).catch(() => {});
+    // The update check needs Offline mode, a setting, but nothing after it. Coming back to the app checks again.
+    void settings.then(() => checkForUpdate()).catch(() => {});
+    const foreground = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void checkForUpdate({ foreground: true });
+    });
     void settings
       .then(() => hydrateAppState(storage))
       .then(loadLibrary)
@@ -84,6 +87,7 @@ export default function RootLayout() {
       .catch(() => {
         sessionStore.setState({ ready: true, error: 'Could not load the library' });
       });
+    return () => foreground.remove();
   }, []);
   useEffect(() => {
     if (!session) return;

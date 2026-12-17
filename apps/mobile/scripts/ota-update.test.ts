@@ -33,6 +33,7 @@ test('an export becomes a manifest pointing at flat, content-addressed release f
     runtimeVersion: 'abc123',
     baseUrl: 'https://example.com/download/ios-updates',
     expoClient: { scheme: 'kashikoi' },
+    commit: 'b487c56abbdd10cb452dad8ecd8c8312a2d4f1cf',
     createdAt: '2026-12-01T00:00:00.000Z',
     id: '00000000-0000-4000-8000-000000000000',
   });
@@ -55,5 +56,8 @@ test('an export becomes a manifest pointing at flat, content-addressed release f
     manifest.assets[0]?.url,
     'https://example.com/download/ios-updates/5d41402abc4b2a76b9719d911017c592.png',
   );
-  assert.deepEqual(manifest.extra, { expoClient: { scheme: 'kashikoi' } });
+  assert.deepEqual(manifest.extra, {
+    expoClient: { scheme: 'kashikoi' },
+    commit: 'b487c56abbdd10cb452dad8ecd8c8312a2d4f1cf',
+  });
 });
