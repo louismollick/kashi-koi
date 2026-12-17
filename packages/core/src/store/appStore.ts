@@ -270,6 +270,8 @@ type AppState = {
   startAlbum: (albumId: string, shuffle?: boolean) => void;
   startArtist: (artistId: string, shuffle?: boolean) => void;
   startPlaylist: (playlistId: string, shuffle?: boolean) => void;
+  /** Play songs as a shuffled queue, as Home's mixes do. */
+  startShuffled: (songIds: string[]) => void;
   /** The song that replays when it ends instead of advancing; skipping or starting any song turns it off. */
   repeatSongId: string | null;
   setRepeatSong: (songId: string, enabled: boolean) => void;
@@ -398,6 +400,10 @@ export const appStore = create<AppState>()(
       startArtist: (artistId, shuffle = false) => startList(getArtistSongs(artistId), shuffle, `artist:${artistId}`),
       startPlaylist: (playlistId, shuffle = false) =>
         startList(getPlaylistSongs(playlistId), shuffle, `playlist:${playlistId}`),
+      startShuffled: (songIds) => {
+        const ids = shuffled([...songIds]);
+        if (ids.length) get().startSong(ids[0]!, ids);
+      },
       // With nothing playing, both start the songs instead.
       playNext: (songIds) => {
         if (!get().songId) return startIdle(songIds);

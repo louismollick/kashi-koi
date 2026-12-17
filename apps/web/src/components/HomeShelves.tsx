@@ -1,6 +1,7 @@
 import { useHomeShelves } from '@kashi-koi/core/data/libraryBrowse';
+import type { Mix } from '@kashi-koi/core/data/mixes';
 import { appStore } from '@kashi-koi/core/store/appStore';
-import { getAlbum, libraryStore } from '@kashi-koi/core/store/libraryStore';
+import { getAlbum, getSong, libraryStore } from '@kashi-koi/core/store/libraryStore';
 import type { Song } from '@kashi-koi/core/types/domain';
 import { colors } from '@kashi-koi/design/tokens';
 import { Link } from '@tanstack/react-router';
@@ -52,9 +53,33 @@ function QuickTile({ song, queue }: { song: Song; queue: string[] }) {
   );
 }
 
+/** One mix: its first song's cover, its title and song count. Plays every song in it, shuffled. */
+function MixTile({ mix }: { mix: Mix }) {
+  const openPlayer = useOpenPlayer();
+  const first = getSong(mix.songIds[0]!);
+  return (
+    <button
+      type="button"
+      aria-label={`Play ${mix.title} mix`}
+      onClick={() => openPlayer(() => appStore.getState().startShuffled(mix.songIds))}
+      className="flex h-[46px] min-w-0 items-center gap-2 text-left transition-[filter] active:opacity-70 hover:brightness-125"
+    >
+      {first && <Cover song={getAlbum(first.albumId) ?? first} size={46} />}
+      <span className="block min-w-0 flex-1">
+        <Label lines={1} className="text-sm leading-[18px]">
+          {mix.title}
+        </Label>
+        <Label lines={1} className="text-xs leading-4" style={{ color: colors.dim }}>
+          {mix.songIds.length.toLocaleString()} songs
+        </Label>
+      </span>
+    </button>
+  );
+}
+
 /**
  * Home's shelves, also heading the desktop Library: Recently added as a grid of `added` quick tiles in `columns`
- * columns, then the `played` most played songs that aren't perfect yet. While the first sync or lyrics scan leaves
+ * columns, the mood and genre mixes in the same grid, then the `played` most played songs that aren't perfect yet. While the first sync or lyrics scan leaves
  * both empty, the progress line stands in for them.
  */
 export function HomeShelves({
@@ -94,6 +119,19 @@ export function HomeShelves({
           >
             {shelves.recentlyAdded.map((song) => (
               <QuickTile key={song.id} song={song} queue={recentIds} />
+            ))}
+          </div>
+        </>
+      )}
+      {shelves.mixes.length > 0 && (
+        <>
+          <Shelf title="Mixes" />
+          <div
+            className="grid gap-x-[10px] gap-y-1.5"
+            style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+          >
+            {shelves.mixes.map((mix) => (
+              <MixTile key={mix.id} mix={mix} />
             ))}
           </div>
         </>

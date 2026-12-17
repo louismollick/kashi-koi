@@ -1,6 +1,7 @@
 import { useHomeShelves } from '@kashi-koi/core/data/libraryBrowse';
+import type { Mix } from '@kashi-koi/core/data/mixes';
 import { appStore } from '@kashi-koi/core/store/appStore';
-import { getAlbum, libraryStore } from '@kashi-koi/core/store/libraryStore';
+import { getAlbum, getSong, libraryStore } from '@kashi-koi/core/store/libraryStore';
 import type { Song } from '@kashi-koi/core/types/domain';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
@@ -60,18 +61,47 @@ function QuickTile({ song, queue }: { song: Song; queue: string[] }) {
   );
 }
 
+/** One mix: its first song's cover, its title and song count. Plays every song in it, shuffled. */
+function MixTile({ mix }: { mix: Mix }) {
+  const router = useRouter();
+  const first = getSong(mix.songIds[0]!);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Play ${mix.title} mix`}
+      onPress={() => {
+        router.push('/player');
+        appStore.getState().startShuffled(mix.songIds);
+      }}
+      style={({ pressed }) => [styles.row, { flex: 1, minWidth: 0, height: 46, gap: 8, opacity: pressed ? 0.7 : 1 }]}
+    >
+      {first && <Cover song={getAlbum(first.albumId) ?? first} size={46} />}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Label numberOfLines={1} style={{ fontSize: 14, lineHeight: 18 }}>
+          {mix.title}
+        </Label>
+        <Label numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, color: colors.dim }}>
+          {mix.songIds.length.toLocaleString()} songs
+        </Label>
+      </View>
+    </Pressable>
+  );
+}
+
+/** Rows of two for the shelves' two-column grids; a lone last item keeps its half width. */
+function inPairs<T>(items: T[]) {
+  return Array.from({ length: Math.ceil(items.length / 2) }, (_, row) => items.slice(row * 2, row * 2 + 2));
+}
+
 /**
- * Home's shelves: Recently added as a two-column grid of six quick tiles, then the five most played songs that aren't
+ * Home's shelves: Recently added as a two-column grid of six quick tiles, the mood and genre mixes in the same grid, then the five most played songs that aren't
  * perfect yet. While the first sync or lyrics scan leaves both empty, the progress line stands in for them.
  */
 export function HomeShelves() {
-  const { recentlyAdded, playedNotPerfect } = useHomeShelves({ added: 6, played: 5 });
+  const { recentlyAdded, mixes, playedNotPerfect } = useHomeShelves({ added: 6, played: 5 });
   const progress = libraryStore((state) => state.progress);
   const recentIds = recentlyAdded.map((song) => song.id),
     playedIds = playedNotPerfect.map((song) => song.id);
-  const pairs = Array.from({ length: Math.ceil(recentlyAdded.length / 2) }, (_, row) =>
-    recentlyAdded.slice(row * 2, row * 2 + 2),
-  );
   return (
     <View style={{ paddingHorizontal: 14, paddingBottom: 16 }}>
       {/* Only in place of the shelves: above them, the routine sync at launch would push them down, then back. */}
@@ -88,10 +118,25 @@ export function HomeShelves() {
         <>
           <Shelf title="Recently added" more={<More sort="added" />} />
           <View style={{ gap: 6 }}>
-            {pairs.map((pair) => (
+            {inPairs(recentlyAdded).map((pair) => (
               <View key={pair[0]!.id} style={{ flexDirection: 'row', gap: 10 }}>
                 {pair.map((song) => (
                   <QuickTile key={song.id} song={song} queue={recentIds} />
+                ))}
+                {pair.length === 1 && <View style={{ flex: 1 }} />}
+              </View>
+            ))}
+          </View>
+        </>
+      )}
+      {mixes.length > 0 && (
+        <>
+          <Shelf title="Mixes" />
+          <View style={{ gap: 6 }}>
+            {inPairs(mixes).map((pair) => (
+              <View key={pair[0]!.id} style={{ flexDirection: 'row', gap: 10 }}>
+                {pair.map((mix) => (
+                  <MixTile key={mix.id} mix={mix} />
                 ))}
                 {pair.length === 1 && <View style={{ flex: 1 }} />}
               </View>
