@@ -113,13 +113,15 @@ function BuildSection() {
   const { isUpdatePending, isDownloading, downloadedUpdate } = Updates.useUpdates();
   const { checking, failed, checkedAt, sidestore } = updateStore();
   const offline = settingsStore((state) => state.offlineMode);
-  const next = isUpdatePending ? updateCommit(downloadedUpdate) : null;
+  // A SideStore build replaces any downloaded update, like the header tag says.
+  const restart = isUpdatePending && !sidestore;
+  const next = restart ? updateCommit(downloadedUpdate) : null;
   // Checking only shows while there's nothing to act on, and its failure only with it.
-  const canCheck = updatesEnabled && !isUpdatePending && !sidestore;
+  const canCheck = updatesEnabled && !restart && !sidestore;
   return (
     <Section title="App" problem={canCheck && failed && !offline ? 'Could not check for updates' : null}>
       <Row label="Build" detail={next ? `${buildCommit} → ${next}` : buildCommit} />
-      {isUpdatePending && (
+      {restart && (
         <Row label="Restart to update" color={colors.coral} onPress={() => void Updates.reloadAsync().catch(() => {})}>
           <Icon name="restart" size={18} color={colors.coral} />
         </Row>

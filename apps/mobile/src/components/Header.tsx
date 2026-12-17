@@ -47,7 +47,8 @@ export function Header() {
           source={require('../../assets/kashikoi-logo.png')}
           contentFit="contain"
           contentPosition="left"
-          style={{ width: 210, height: 60 }}
+          // Shrinks, keeping its left edge, when Offline and an update tag both show on a narrow phone.
+          style={{ width: 210, height: 60, flexShrink: 1 }}
           accessibilityLabel="Kashi-Koi!"
         />
         <View style={[styles.row, { gap: 6, marginLeft: 'auto', marginRight: 4 }]}>

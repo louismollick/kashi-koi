@@ -48,9 +48,11 @@ export async function checkForUpdate({ foreground = false } = {}) {
   updateStore.setState({ checking: true });
   try {
     const sidestore = await newSideStoreBuild();
-    if (!sidestore) {
-      const { isAvailable } = await Updates.checkForUpdateAsync();
-      if (isAvailable) await Updates.fetchUpdateAsync();
+    // Offline mode may have been turned on while that was loading.
+    if (!sidestore && !settingsStore.getState().offlineMode) {
+      const { isAvailable, manifest } = await Updates.checkForUpdateAsync();
+      // CI publishes each push's update after its IPA, so a fresh install is offered its own commit again.
+      if (isAvailable && commitOf(manifest) !== buildCommit) await Updates.fetchUpdateAsync();
     }
     updateStore.setState({ failed: false, sidestore });
   } catch {
@@ -65,8 +67,8 @@ async function newSideStoreBuild(): Promise<UpdateCheck['sidestore']> {
   const response = await fetch(`${release}/runtime.txt`, { headers: { 'cache-control': 'no-cache' } });
   if (!response.ok) throw new Error(`runtime.txt: ${response.status}`);
   const runtime = (await response.text()).trim();
-  // Anything but a runtime version (a GitHub error page) says nothing about native code.
-  if (!/^[0-9a-f]{40}$/.test(runtime) || runtime === Updates.runtimeVersion) return null;
+  if (!/^[0-9a-f]{40}$/.test(runtime)) throw new Error('runtime.txt is not a runtime version');
+  if (runtime === Updates.runtimeVersion) return null;
   // The version is only shown, so failing to read it still reports the build.
   const version = await fetch(`${release}/app.json`)
     .then((entry) => entry.json() as Promise<{ versions?: { version?: string }[] }>)
@@ -82,8 +84,11 @@ export function usePendingUpdate(): 'restart' | 'sidestore' | null {
   return sidestore ? 'sidestore' : isUpdatePending ? 'restart' : null;
 }
 
-/** Short commit of a downloaded update, from the manifest CI publishes (apps/mobile/scripts/ota-update.ts). */
-export function updateCommit(update: Updates.UpdateInfo | undefined) {
-  const commit = (update?.manifest as { extra?: { commit?: unknown } } | undefined)?.extra?.commit;
+/** Short commit an update manifest names (CI adds it, apps/mobile/scripts/ota-update.ts), or null for older ones. */
+function commitOf(manifest: unknown) {
+  const commit = (manifest as { extra?: { commit?: unknown } } | undefined)?.extra?.commit;
   return typeof commit === 'string' && commit ? commit.slice(0, 7) : null;
 }
+
+/** Short commit of a downloaded update, for Settings' Build row. */
+export const updateCommit = (update: Updates.UpdateInfo | undefined) => commitOf(update?.manifest);
