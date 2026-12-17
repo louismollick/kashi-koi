@@ -8,10 +8,8 @@ import {
   getRecentlyAdded,
   getVisibleLibrary,
   getVisibleSongs,
-  songLanguage,
   useLibraryFilters,
 } from './libraryVisibility';
-import { type SongLanguage, songLanguages } from '../lyrics/language';
 
 /** The Library's type buttons. `all` mixes every kind in one list. */
 export const browseKinds = ['all', 'albums', 'artists', 'songs', 'playlists'] as const;
@@ -160,16 +158,6 @@ export function browseLibrary(
   return items.sort(compare[sort]);
 }
 
-/** Languages across synced songs with how many songs read as each, in `songLanguages` order. */
-export function languageCounts(songs: Song[]): [language: SongLanguage, songs: number][] {
-  const counts = new Map<SongLanguage, number>();
-  for (const song of songs) {
-    const language = songLanguage(song.id);
-    if (language) counts.set(language, (counts.get(language) ?? 0) + 1);
-  }
-  return songLanguages.flatMap((language) => (counts.has(language) ? [[language, counts.get(language)!]] : []));
-}
-
 /** Genres across the visible songs with how many songs carry each, most common first. */
 export function genreCounts(songs: Song[]): [genre: string, songs: number][] {
   const counts = new Map<string, number>();
@@ -203,8 +191,7 @@ export function playedNotPerfect(
 
 /**
  * Everything the Library screen lists: the rows for a search, type, sort and genre; the genres to pick from (across
- * the visible matches); the languages to pick from (across the matches any language would show); and how many
- * matching songs (or, on Playlists, playlists) the lyric filters hide.
+ * the visible matches); and how many matching songs (or, on Playlists, playlists) the lyric filters hide.
  */
 export function useLibraryBrowse({
   query,
@@ -228,7 +215,7 @@ export function useLibraryBrowse({
   const filters = useLibraryFilters();
   // Visibility reads each song's lyrics, which only change with `songs`, so this recomputes with the library,
   // filters or search.
-  const { source, genres, languages, hidden } = useMemo(() => {
+  const { source, genres, hidden } = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const matching = needle
       ? songs.filter((song) => `${song.title} ${song.artist} ${song.album}`.toLowerCase().includes(needle))
@@ -246,7 +233,6 @@ export function useLibraryBrowse({
     return {
       source,
       genres: genreCounts(visible.songs),
-      languages: languageCounts(getVisibleSongs(matching, { ...filters, language: null })),
       hidden: {
         songs: matching.length - getVisibleSongs(matching, counted).length,
         // Empty playlists, or ones whose songs all left the library, aren't hidden by a filter, so they don't count.
@@ -259,7 +245,7 @@ export function useLibraryBrowse({
     [source, kind, sort, genre, recents, seed],
   );
   // The Playlists list counts whole hidden playlists, since a playlist's name can match where its songs don't.
-  return { items, genres, languages, hidden: kind === 'playlists' ? hidden.playlists : hidden.songs };
+  return { items, genres, hidden: kind === 'playlists' ? hidden.playlists : hidden.songs };
 }
 
 /** Home's two shelves: the newest visible songs, and the most played ones not yet perfect. */

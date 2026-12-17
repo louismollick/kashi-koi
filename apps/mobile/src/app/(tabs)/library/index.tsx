@@ -4,7 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font } from '@/constants/theme';
-import { type SongLanguage, songLanguageLabels } from '@kashi-koi/core/lyrics/language';
+import { languageOptions } from '@kashi-koi/core/lyrics/language';
 import { libraryStore } from '@kashi-koi/core/store/libraryStore';
 import { settingsStore } from '@kashi-koi/core/store/settingsStore';
 import {
@@ -64,7 +64,7 @@ export default function LibraryScreen() {
   const progress = libraryStore((state) => state.progress),
     error = libraryStore((state) => state.error),
     synced = libraryStore((state) => state.songs.length > 0);
-  const { items, genres, languages, hidden } = useLibraryBrowse({ query, kind, sort, seed, genre: genre || null });
+  const { items, genres, hidden } = useLibraryBrowse({ query, kind, sort, seed, genre: genre || null });
   const language = settingsStore((state) => state.libraryLanguage);
   const changeSort = (value: BrowseSort) => {
     if (value === 'shuffle') setSeed(newShuffleSeed());
@@ -80,17 +80,6 @@ export default function LibraryScreen() {
       ...genres.map(([name]) => ({ value: name, label: name })),
     ],
     [genres, genre],
-  );
-  // The language is a setting: it also decides what Home, search and queues show.
-  const languageOptions = useMemo(
-    (): { value: SongLanguage | ''; label: string }[] => [
-      { value: '', label: 'All languages' },
-      ...(language && !languages.some(([name]) => name === language)
-        ? [{ value: language, label: songLanguageLabels[language] }]
-        : []),
-      ...languages.map(([name]) => ({ value: name, label: songLanguageLabels[name] })),
-    ],
-    [languages, language],
   );
   // While a sync or lyrics scan runs, an empty unfiltered list is still loading: the lyric filters hide songs
   // until their lyrics are checked.

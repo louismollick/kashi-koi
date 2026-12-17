@@ -7,7 +7,7 @@ import {
   newShuffleSeed,
   useLibraryBrowse,
 } from '@kashi-koi/core/data/libraryBrowse';
-import { type SongLanguage, songLanguageLabels } from '@kashi-koi/core/lyrics/language';
+import { languageOptions } from '@kashi-koi/core/lyrics/language';
 import { libraryStore } from '@kashi-koi/core/store/libraryStore';
 import { settingsStore } from '@kashi-koi/core/store/settingsStore';
 import { colors } from '@kashi-koi/design/tokens';
@@ -89,7 +89,7 @@ function LibraryScreen() {
   const progress = libraryStore((state) => state.progress),
     error = libraryStore((state) => state.error),
     synced = libraryStore((state) => state.songs.length > 0);
-  const { items, genres, languages, hidden } = useLibraryBrowse({ query, kind, sort, seed, genre: genre || null });
+  const { items, genres, hidden } = useLibraryBrowse({ query, kind, sort, seed, genre: genre || null });
   const language = settingsStore((state) => state.libraryLanguage);
   // Playing a song queues the songs as listed.
   const queue = useMemo(() => items.flatMap((item) => (item.kind === 'song' ? [item.id] : [])), [items]);
@@ -103,16 +103,6 @@ function LibraryScreen() {
     [genres, genre],
   );
   // The language is a setting, not part of the URL: it also decides what Home, search and queues show.
-  const languageOptions = useMemo(
-    (): { value: SongLanguage | ''; label: string }[] => [
-      { value: '', label: 'All languages' },
-      ...(language && !languages.some(([name]) => name === language)
-        ? [{ value: language, label: songLanguageLabels[language] }]
-        : []),
-      ...languages.map(([name]) => ({ value: name, label: songLanguageLabels[name] })),
-    ],
-    [languages, language],
-  );
   // Coral when it differs from the Japanese default, like a picked genre.
   const languageDropdown = (
     <Dropdown
@@ -179,7 +169,7 @@ function LibraryScreen() {
       <div
         className={
           desktop
-            ? 'mt-2 flex items-center gap-1.5 border-t-2 border-line px-[14px] pt-3 pb-2'
+            ? 'mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-2 border-t-2 border-line px-[14px] pt-3 pb-2'
             : 'flex items-center gap-1.5 px-[14px] pb-[10px]'
         }
       >
@@ -190,7 +180,7 @@ function LibraryScreen() {
         ))}
         {!desktop && <span className="ml-auto">{shuffleButton}</span>}
         {desktop && (
-          <span className="ml-auto flex items-center gap-[14px]">
+          <span className="ml-auto flex flex-wrap items-center justify-end gap-x-[14px] gap-y-2">
             <span className="flex items-center gap-1.5">
               {sortDropdown}
               {shuffleButton}

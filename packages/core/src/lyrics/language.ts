@@ -8,6 +8,11 @@ export const songLanguageLabels: Record<SongLanguage, string> = {
   zh: 'Chinese',
   other: 'Other',
 };
+/** The Library's language menu: All languages, then each language. Fixed, so a search never hides an option. */
+export const languageOptions: { value: SongLanguage | ''; label: string }[] = [
+  { value: '', label: 'All languages' },
+  ...songLanguages.map((value) => ({ value, label: songLanguageLabels[value] })),
+];
 
 const count = (text: string, pattern: RegExp) => text.match(pattern)?.length ?? 0;
 
@@ -15,7 +20,8 @@ const count = (text: string, pattern: RegExp) => text.match(pattern)?.length ?? 
  * Guess a song's language from the scripts in its lyrics. Navidrome reports `xxx` for most lyrics, so the text is the
  * only signal that works offline for every song. Any kana makes it Japanese (unless Hangul outweighs it), so an
  * English song with a Japanese verse counts as Japanese, the same songs the quiz can use. Kanji without kana reads as
- * Chinese. Latin letters read as English, which also catches romaji and other Latin-script languages.
+ * Chinese. Lyrics mostly in Latin letters read as English, which also catches romaji and other Latin-script
+ * languages; mostly another script (Thai, Cyrillic) reads as Other.
  */
 export function detectSongLanguage(text: string): SongLanguage {
   const kana = count(text, /[\p{Script=Hiragana}\p{Script=Katakana}]/gu),
