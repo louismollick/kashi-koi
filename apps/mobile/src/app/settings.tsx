@@ -1,7 +1,7 @@
 import { kashiServerUrl, setAnalysisToken } from '@kashi-koi/core/analysis/fetcher';
 import { prepareTranslation } from '@kashi-koi/core/japanese/translate';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Alert, ScrollView, TextInput, View } from 'react-native';
+import { Alert, Linking, ScrollView, TextInput, View } from 'react-native';
 import { colors, font } from '@/constants/theme';
 import { libraryStore } from '@kashi-koi/core/store/libraryStore';
 import { hasJapaneseLyrics } from '@kashi-koi/core/data/libraryVisibility';
@@ -21,7 +21,7 @@ import {
 import { ScreenHeader } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { Label, PixelToggle, Row, SectionHeader, Segmented, styles } from '@/components/ui';
-import { buildCommit } from '@/updates';
+import { buildCommit, checkForUpdate, updateCommit, updatesEnabled, updateStore } from '@/updates';
 import * as Updates from 'expo-updates';
 
 /** "4:02 PM" today, "Oct 21" before that. */
@@ -105,20 +105,58 @@ function Field({
   );
 }
 
-/** The commit running now. Once a downloaded update is waiting, tapping restarts into it. */
+/**
+ * The commit running now, and updates: Restart into a downloaded one, Update in SideStore when the new build changes
+ * native code, or Check for updates. Builds without updates (PRs, dev) only show the commit.
+ */
 function BuildSection() {
-  const { isUpdatePending } = Updates.useUpdates();
+  const { isUpdatePending, downloadedUpdate } = Updates.useUpdates();
+  const { checking, failed, checkedAt, sidestore } = updateStore();
+  const offline = settingsStore((state) => state.offlineMode);
+  // A SideStore build replaces any downloaded update, like the header tag says.
+  const restart = isUpdatePending && !sidestore;
+  const next = restart ? updateCommit(downloadedUpdate) : null;
+  // Checking only shows while there's nothing to act on, and its failure only with it.
+  const canCheck = updatesEnabled && !restart && !sidestore;
   return (
-    <Section title="App">
-      {isUpdatePending ? (
+    <Section title="App" problem={canCheck && failed && !offline ? 'Could not check for updates' : null}>
+      <Row label="Build" detail={next ? `${buildCommit} → ${next}` : buildCommit} />
+      {restart && (
+        <Row label="Restart to update" color={colors.coral} onPress={() => void Updates.reloadAsync().catch(() => {})}>
+          <Icon name="restart" size={18} color={colors.coral} />
+        </Row>
+      )}
+      {sidestore && (
         <Row
-          label="Restart to update"
-          detail={buildCommit}
-          color={colors.coral}
-          onPress={() => void Updates.reloadAsync().catch(() => {})}
-        />
-      ) : (
-        <Row label="Build" detail={buildCommit} />
+          label="Update in SideStore"
+          detail={sidestore.version ?? undefined}
+          color={colors.lavender}
+          onPress={() =>
+            void Linking.openURL('sidestore://').catch(() =>
+              Alert.alert('Could not open SideStore', 'Update Kashi-Koi! from SideStore to get this build.'),
+            )
+          }
+        >
+          <Icon name="download" size={18} color={colors.lavender} />
+        </Row>
+      )}
+      {canCheck && (
+        <Row
+          label="Check for updates"
+          detail={
+            offline
+              ? 'Off in Offline mode'
+              : checking
+                ? 'Checking…'
+                : checkedAt && !failed
+                  ? `Up to date · ${when(checkedAt)}`
+                  : undefined
+          }
+          disabled={offline || checking}
+          onPress={() => void checkForUpdate()}
+        >
+          <Icon name="refresh" size={18} color={colors.lavender} />
+        </Row>
       )}
     </Section>
   );

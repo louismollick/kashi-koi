@@ -33,6 +33,7 @@ export function buildUpdate({
   runtimeVersion,
   baseUrl,
   expoClient,
+  commit,
   createdAt = new Date().toISOString(),
   id = randomUUID(),
 }: {
@@ -40,6 +41,8 @@ export function buildUpdate({
   runtimeVersion: string;
   baseUrl: string;
   expoClient: unknown;
+  /** The commit the update was built from, shown in Settings before restarting into it. */
+  commit?: string;
   createdAt?: string;
   id?: string;
 }) {
@@ -60,8 +63,8 @@ export function buildUpdate({
     launchAsset: describe(bundle, extname(bundle), 'application/javascript', '.bundle'),
     assets: assets.map((asset) => describe(asset.path, `.${asset.ext}`, 'application/octet-stream', `.${asset.ext}`)),
     metadata: {},
-    // Constants.expoConfig reads this while an update is running.
-    extra: { expoClient },
+    // Constants.expoConfig reads expoClient while an update is running; Settings reads commit (src/updates.ts).
+    extra: { expoClient, commit },
   };
   return { manifest, files };
 }
@@ -74,7 +77,9 @@ if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
   const expoClient = JSON.parse(
     execFileSync('npx', ['expo', 'config', '--type', 'public', '--json'], { encoding: 'utf8' }),
   );
-  const { manifest, files } = buildUpdate({ exportDir, runtimeVersion, baseUrl, expoClient });
+  // The workflow sets EXPO_PUBLIC_COMMIT_SHA for the export, so the manifest names the same commit as the JS.
+  const commit = process.env.EXPO_PUBLIC_COMMIT_SHA;
+  const { manifest, files } = buildUpdate({ exportDir, runtimeVersion, baseUrl, expoClient, commit });
   mkdirSync(outDir, { recursive: true });
   for (const file of files) copyFileSync(join(exportDir, file.path), join(outDir, file.name));
   writeFileSync(join(outDir, `${runtimeVersion}.json`), JSON.stringify(manifest));

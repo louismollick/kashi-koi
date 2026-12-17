@@ -196,11 +196,26 @@ export function PixelToggle({
   );
 }
 
-/** Compact NEW or rank label with the shared contour. */
-export function Tag({ children, fill = colors.coral }: { children: ReactNode; fill?: string }) {
+/** Compact label with the shared contour, like Offline or Run complete. An `icon` leads the text in its `ink`. */
+export function Tag({
+  children,
+  fill = colors.coral,
+  ink = colors.text,
+  icon,
+}: {
+  children: ReactNode;
+  fill?: string;
+  ink?: string;
+  icon?: ComponentProps<typeof Icon>['name'];
+}) {
   return (
-    <PixelFrame fill={fill} border={null} contentStyle={{ paddingHorizontal: 7, paddingVertical: 2 }}>
-      <Label pixel style={{ fontSize: 14 }}>
+    <PixelFrame
+      fill={fill}
+      border={null}
+      contentStyle={[styles.row, { gap: 4, paddingLeft: icon ? 5 : 7, paddingRight: 7, paddingVertical: 2 }]}
+    >
+      {icon && <Icon name={icon} color={ink} size={14} />}
+      <Label pixel style={{ fontSize: 14, color: ink }}>
         {children}
       </Label>
     </PixelFrame>
