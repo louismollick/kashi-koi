@@ -40,40 +40,27 @@ env:
   RELEASE_TAG: ${{ github.event_name == 'push' && 'ios-main' || format('ios-pr-{0}', github.event.pull_request.number) }}
 
 jobs:
-  build:
-    if: >-
-      github.event_name == 'push' ||
-      (github.event_name == 'pull_request' &&
-       github.event.pull_request.head.repo.full_name == github.repository &&
-       ((contains(github.event.pull_request.labels.*.name, 'ios-build') &&
-         contains(fromJSON('["synchronize", "reopened"]'), github.event.action)) ||
-        (github.event.action == 'labeled' && github.event.label.name == 'ios-build')))
-    # Intel, not arm64 (macos-26): GitHub's arm64 Macs have been short since November 2026 and
-    # often never pick a job up (actions/runner-images#15291). Same image and Xcode, but a full
-    # IPA build takes over an hour here; pushes that only change JS skip it.
-    runs-on: macos-26-intel
-    timeout-minutes: 150
-    # Shared with cleanup so closing a PR cancels its in-flight build.
-    concurrency:
-      group: sidestore-${{ github.event.pull_request.number || 'main' }}
-      cancel-in-progress: true
+  # Main's runtime version, on Linux: hashing the native config needs no Mac, so a push that only
+  # changes JS never waits on one. Main's IPA in SideStore records the runtime it was built for; a
+  # match means it already has this native code and only the over-the-air update ships.
+  runtime:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
     outputs:
-      runtime: ${{ steps.runtime.outputs.version }}
+      version: ${{ steps.runtime.outputs.version }}
+      built: ${{ steps.runtime.outputs.built }}
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
       - run: npm ci
-      # The native fingerprint, plus the script that builds and patches the IPA. Main's IPA in
-      # SideStore records the one it was built for; a match means it already has this native code.
+      # The native fingerprint, plus the script that builds and patches the IPA.
       - name: Runtime version
         id: runtime
-        if: github.event_name == 'push'
         working-directory: apps/mobile
         env:
           GH_TOKEN: ${{ github.token }}
@@ -85,22 +72,51 @@ jobs:
           if [ "$(gh release download ios-main --pattern runtime.txt --output - 2>/dev/null)" = "$RUNTIME" ]; then
             echo "built=true" >> "$GITHUB_OUTPUT"
           fi
+
+  build:
+    needs: runtime
+    # !cancelled(): runtime is skipped on PRs, which would otherwise skip this too.
+    if: >-
+      !cancelled() && (
+      (github.event_name == 'push' && needs.runtime.result == 'success' && needs.runtime.outputs.built != 'true') ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       ((contains(github.event.pull_request.labels.*.name, 'ios-build') &&
+         contains(fromJSON('["synchronize", "reopened"]'), github.event.action)) ||
+        (github.event.action == 'labeled' && github.event.label.name == 'ios-build'))))
+    # Intel, not arm64 (macos-26): GitHub's arm64 Macs have been short since November 2026 and
+    # often never pick a job up (actions/runner-images#15291). Same image and Xcode, but a full
+    # IPA build takes over an hour here. Main only builds when its native code changed.
+    runs-on: macos-26-intel
+    timeout-minutes: 150
+    # Shared with cleanup so closing a PR cancels its in-flight build.
+    concurrency:
+      group: sidestore-${{ github.event.pull_request.number || 'main' }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
       - name: Build IPA
-        if: steps.runtime.outputs.built != 'true'
         env:
           CHANNEL: ${{ github.event_name == 'push' && 'main' || 'pr' }}
           COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_URL: ${{ github.event.pull_request.html_url }}
-          RUNTIME_VERSION: ${{ steps.runtime.outputs.version }}
+          RUNTIME_VERSION: ${{ needs.runtime.outputs.version }}
         working-directory: apps/mobile
         run: ../../scripts/build-sidestore-ipa.sh
       - name: Upload to release
-        if: steps.runtime.outputs.built != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          RUNTIME_VERSION: ${{ steps.runtime.outputs.version }}
+          RUNTIME_VERSION: ${{ needs.runtime.outputs.version }}
         run: |
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 ||
             gh release create "$RELEASE_TAG" --prerelease --title "$RELEASE_TAG" --notes 'Unsigned SideStore build.'
@@ -121,8 +137,11 @@ jobs:
   # Publishes main's JS and assets as an over-the-air update for the runtime the build resolved.
   # A separate job, so a failed publish doesn't hold back the SideStore source.
   update:
-    needs: build
-    if: github.event_name == 'push'
+    needs: [runtime, build]
+    # After the IPA when one was needed (build succeeded), right away when not (build skipped).
+    if: >-
+      !cancelled() && github.event_name == 'push' && needs.runtime.result == 'success' &&
+      contains(fromJSON('["success", "skipped"]'), needs.build.result)
     # Linux: exporting JS and uploading it needs no Mac, so most pushes wait on one Mac, not two.
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -131,7 +150,7 @@ jobs:
       group: sidestore-update
       cancel-in-progress: true
     env:
-      RUNTIME_VERSION: ${{ needs.build.outputs.runtime }}
+      RUNTIME_VERSION: ${{ needs.runtime.outputs.version }}
     steps:
       - uses: actions/checkout@v5
         with:
