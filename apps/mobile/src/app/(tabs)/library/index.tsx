@@ -11,6 +11,7 @@ import {
   browseKinds,
   browseSortLabels,
   browseSorts,
+  newShuffleSeed,
   useLibraryBrowse,
 } from '@kashi-koi/core/data/libraryBrowse';
 import { PixelFrame } from '@/components/PixelFrame';
@@ -18,7 +19,7 @@ import { BrowseRow } from '@/components/BrowseRow';
 import { HiddenSongsRow } from '@/components/HiddenSongsRow';
 import { Icon } from '@/components/Icon';
 import { PixelSpinner } from '@/components/PixelSpinner';
-import { Dropdown, Label, PixelButton, styles } from '@/components/ui';
+import { Dropdown, IconButton, Label, PixelButton, styles } from '@/components/ui';
 
 const kindLabels: Record<BrowseKind, string> = {
   all: 'All',
@@ -45,6 +46,8 @@ export default function LibraryScreen() {
   const params = useLocalSearchParams<{ kind?: BrowseKind; sort?: BrowseSort; at?: string }>();
   const [kind, setKind] = useState<BrowseKind>(params.kind ?? 'all'),
     [sort, setSort] = useState<BrowseSort>(params.sort ?? 'recents'),
+    // The Shuffled sort's order holds until it is picked or the shuffle button is tapped again.
+    [seed, setSeed] = useState(newShuffleSeed),
     [genre, setGenre] = useState(''),
     [query, setQuery] = useState('');
   // A "More ▶" link into an already mounted Library switches it to that shelf's list, unfiltered. `at` changes on
@@ -59,7 +62,11 @@ export default function LibraryScreen() {
   const progress = libraryStore((state) => state.progress),
     error = libraryStore((state) => state.error),
     synced = libraryStore((state) => state.songs.length > 0);
-  const { items, genres, hidden } = useLibraryBrowse({ query, kind, sort, genre: genre || null });
+  const { items, genres, hidden } = useLibraryBrowse({ query, kind, sort, seed, genre: genre || null });
+  const changeSort = (value: BrowseSort) => {
+    if (value === 'shuffle') setSeed(newShuffleSeed());
+    setSort(value);
+  };
   // Playing a song queues the songs as listed.
   const queue = useMemo(() => items.flatMap((item) => (item.kind === 'song' ? [item.id] : [])), [items]);
   const genreOptions = useMemo(
@@ -135,9 +142,21 @@ export default function LibraryScreen() {
           },
         ]}
       >
-        <Dropdown label="Sort" value={sort} options={sortOptions} onChange={setSort} />
+        <View style={[styles.row, { gap: 6 }]}>
+          <Dropdown label="Sort" value={sort} options={sortOptions} onChange={changeSort} />
+          <IconButton
+            plain
+            name="shuffle"
+            label="Shuffle list"
+            size={28}
+            iconScale={0.75}
+            color={sort === 'shuffle' ? colors.coral : colors.dim}
+            onPress={() => changeSort('shuffle')}
+          />
+        </View>
         <Dropdown label="Genre" value={genre} options={genreOptions} active={!!genre} onChange={setGenre} />
-        <View style={{ marginLeft: 'auto' }}>
+        {/* Shrinks so a long note wraps on narrow phones instead of running off the edge. */}
+        <View style={{ marginLeft: 'auto', flexShrink: 1 }}>
           <HiddenSongsRow inline count={hidden} kind={kind === 'playlists' ? 'playlists' : 'songs'} />
         </View>
       </View>

@@ -15,15 +15,32 @@ import {
 export const browseKinds = ['all', 'albums', 'artists', 'songs', 'playlists'] as const;
 export type BrowseKind = (typeof browseKinds)[number];
 
-/** The Library's sort menu, each in one fixed direction. */
-export const browseSorts = ['recents', 'added', 'played', 'name'] as const;
+/** The Library's sort menu, each in one fixed direction. `shuffle` is a random order fixed by a seed. */
+export const browseSorts = ['recents', 'added', 'played', 'name', 'shuffle'] as const;
 export type BrowseSort = (typeof browseSorts)[number];
 export const browseSortLabels: Record<BrowseSort, string> = {
   recents: 'Recently played',
   added: 'Recently added',
   played: 'Most played',
   name: 'A to Z',
+  shuffle: 'Shuffled',
 };
+
+/** A fresh seed for the Shuffled sort. Each tap of the shuffle button picks one; the same seed keeps the order. */
+export const newShuffleSeed = () => Math.floor(Math.random() * 2 ** 32);
+
+/**
+ * An item's place under a shuffle seed: a hash of the seed and the item's key, so the order stays put across
+ * re-renders and library refreshes (a new item lands somewhere without moving the rest) until the seed changes.
+ */
+function shuffleRank(seed: number, key: string) {
+  let hash = seed ^ 0x9e3779b9;
+  for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i), 0x01000193);
+  // Murmur3's finalizer, so keys that differ by one character still land far apart.
+  hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b);
+  hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
+  return (hash ^ (hash >>> 16)) >>> 0;
+}
 
 /** One Library row. Albums, artists and playlists carry their visible song count. */
 export type BrowseItem =
@@ -65,7 +82,7 @@ const collator = new Intl.Collator('ja', { numeric: true, sensitivity: 'base' })
 /**
  * The Library list for a type, genre and sort. A genre keeps songs tagged with it, and albums, artists and playlists
  * holding such a song; their counts then count only those songs. Recently played puts what was played from most
- * recently first (songs also count their own last play), then everything else newest first.
+ * recently first (songs also count their own last play), then everything else newest first. Shuffled orders by `seed`.
  */
 export function browseLibrary(
   source: BrowseSource,
@@ -74,7 +91,8 @@ export function browseLibrary(
     sort,
     genre,
     recents,
-  }: { kind: BrowseKind; sort: BrowseSort; genre: string | null; recents: Record<string, number> },
+    seed = 0,
+  }: { kind: BrowseKind; sort: BrowseSort; genre: string | null; recents: Record<string, number>; seed?: number },
 ): BrowseItem[] {
   const songs = genre ? source.songs.filter((song) => song.genres?.includes(genre)) : source.songs;
   const byAlbum = new Map<string, Stats>(),
@@ -127,11 +145,14 @@ export function browseLibrary(
   const added = (item: BrowseItem) => stats.get(sourceKey(item))?.added ?? 0;
   const plays = (item: BrowseItem) => stats.get(sourceKey(item))?.plays ?? 0;
   const byName = (a: BrowseItem, b: BrowseItem) => collator.compare(nameOf(a), nameOf(b));
+  const ranks = new Map(sort === 'shuffle' ? items.map((item) => [item, shuffleRank(seed, sourceKey(item))]) : []);
+  const rank = (item: BrowseItem) => ranks.get(item) ?? 0;
   const compare: Record<BrowseSort, (a: BrowseItem, b: BrowseItem) => number> = {
     recents: (a, b) => recency(b) - recency(a) || added(b) - added(a) || byName(a, b),
     added: (a, b) => added(b) - added(a) || byName(a, b),
     played: (a, b) => plays(b) - plays(a) || byName(a, b),
     name: byName,
+    shuffle: (a, b) => rank(a) - rank(b) || byName(a, b),
   };
   return items.sort(compare[sort]);
 }
@@ -176,11 +197,14 @@ export function useLibraryBrowse({
   kind,
   sort,
   genre,
+  seed,
 }: {
   query: string;
   kind: BrowseKind;
   sort: BrowseSort;
   genre: string | null;
+  /** The Shuffled sort's seed, from `newShuffleSeed`. */
+  seed?: number;
 }) {
   const songs = libraryStore((state) => state.songs),
     albums = libraryStore((state) => state.albums),
@@ -216,8 +240,8 @@ export function useLibraryBrowse({
     };
   }, [songs, albums, artists, playlists, filters, query]);
   const items = useMemo(
-    () => browseLibrary(source, { kind, sort, genre, recents }),
-    [source, kind, sort, genre, recents],
+    () => browseLibrary(source, { kind, sort, genre, recents, seed }),
+    [source, kind, sort, genre, recents, seed],
   );
   // The Playlists list counts whole hidden playlists, since a playlist's name can match where its songs don't.
   return { items, genres, hidden: kind === 'playlists' ? hidden.playlists : hidden.songs };
