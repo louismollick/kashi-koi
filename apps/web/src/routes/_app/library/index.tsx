@@ -1,8 +1,10 @@
 import {
   type BrowseKind,
+  type BrowseSort,
   browseKinds,
   browseSortLabels,
   browseSorts,
+  newShuffleSeed,
   useLibraryBrowse,
 } from '@kashi-koi/core/data/libraryBrowse';
 import { libraryStore } from '@kashi-koi/core/store/libraryStore';
@@ -17,7 +19,7 @@ import { Icon } from '@/components/Icon';
 import { PixelFrame } from '@/components/PixelFrame';
 import { PixelSpinner } from '@/components/PixelSpinner';
 import { Screen } from '@/components/Screen';
-import { Dropdown, Label, PixelButton } from '@/components/ui';
+import { Dropdown, IconButton, Label, PixelButton } from '@/components/ui';
 import { VirtualList } from '@/components/VirtualList';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 
@@ -37,10 +39,12 @@ const kindNouns: Record<BrowseKind, string> = {
 };
 const sortOptions = browseSorts.map((value) => ({ value, label: browseSortLabels[value] }));
 
-// Type, sort, genre and search live in the URL, so going back from an album returns to the same list.
+// Type, sort, genre and search live in the URL, so going back from an album returns to the same list. So does the
+// Shuffled sort's seed, keeping its order until the shuffle button is tapped again.
 const search = z.object({
   kind: z.enum(browseKinds).catch('all').default('all'),
   sort: z.enum(browseSorts).catch('recents').default('recents'),
+  seed: z.number().int().optional().catch(undefined),
   genre: z.string().catch('').default(''),
   q: z.string().catch('').default(''),
 });
@@ -77,13 +81,13 @@ function SearchField({ value, onChange }: { value: string; onChange: (value: str
  * search starts.
  */
 function LibraryScreen() {
-  const { kind, sort, genre, q: query } = Route.useSearch();
+  const { kind, sort, seed, genre, q: query } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const desktop = useIsDesktop();
   const progress = libraryStore((state) => state.progress),
     error = libraryStore((state) => state.error),
     synced = libraryStore((state) => state.songs.length > 0);
-  const { items, genres, hidden } = useLibraryBrowse({ query, kind, sort, genre: genre || null });
+  const { items, genres, hidden } = useLibraryBrowse({ query, kind, sort, seed, genre: genre || null });
   // Playing a song queues the songs as listed.
   const queue = useMemo(() => items.flatMap((item) => (item.kind === 'song' ? [item.id] : [])), [items]);
   const genreOptions = useMemo(
@@ -98,6 +102,22 @@ function LibraryScreen() {
   const setSearch = (next: Partial<z.infer<typeof search>>) =>
     navigate({ search: (previous) => ({ ...previous, ...next }), replace: true });
   const hiddenKind = kind === 'playlists' ? 'playlists' : 'songs';
+  // Picking Shuffled, or tapping the shuffle button (even when already shuffled), deals a new random order.
+  const changeSort = (value: BrowseSort) =>
+    setSearch({ sort: value, seed: value === 'shuffle' ? newShuffleSeed() : undefined });
+  const sortDropdown = <Dropdown label="Sort" value={sort} options={sortOptions} onChange={changeSort} />;
+  // Next to Sort on the desktop; on phones the sort bar is full, so it ends the type row instead.
+  const shuffleButton = (
+    <IconButton
+      plain
+      name="shuffle"
+      label="Shuffle list"
+      size={28}
+      iconScale={0.75}
+      color={sort === 'shuffle' ? colors.coral : colors.dim}
+      onPress={() => changeSort('shuffle')}
+    />
+  );
   // While a sync or lyrics scan runs, an empty unfiltered list is still loading: the lyric filters hide songs
   // until their lyrics are checked.
   const empty =
@@ -136,7 +156,7 @@ function LibraryScreen() {
         className={
           desktop
             ? 'mt-2 flex items-center gap-1.5 border-t-2 border-line px-[14px] pt-3 pb-2'
-            : 'flex gap-1.5 px-[14px] pb-[10px]'
+            : 'flex items-center gap-1.5 px-[14px] pb-[10px]'
         }
       >
         {browseKinds.map((value) => (
@@ -144,14 +164,13 @@ function LibraryScreen() {
             {kindLabels[value]}
           </PixelButton>
         ))}
+        {!desktop && <span className="ml-auto">{shuffleButton}</span>}
         {desktop && (
           <span className="ml-auto flex items-center gap-[14px]">
-            <Dropdown
-              label="Sort"
-              value={sort}
-              options={sortOptions}
-              onChange={(value) => setSearch({ sort: value })}
-            />
+            <span className="flex items-center gap-1.5">
+              {sortDropdown}
+              {shuffleButton}
+            </span>
             <Dropdown
               label="Genre"
               value={genre}
@@ -164,7 +183,7 @@ function LibraryScreen() {
       </div>
       {!desktop && (
         <div className="flex items-center gap-4 border-y-2 border-line px-[14px] py-[7px]">
-          <Dropdown label="Sort" value={sort} options={sortOptions} onChange={(value) => setSearch({ sort: value })} />
+          {sortDropdown}
           <Dropdown
             label="Genre"
             value={genre}

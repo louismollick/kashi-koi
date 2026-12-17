@@ -62,6 +62,22 @@ test('A genre keeps its songs and the albums, artists and playlists holding them
   assert.deepEqual(browseLibrary(source, { kind: 'albums', sort: 'name', genre: 'Vocaloid', recents: {} }), []);
 });
 
+test('Shuffled keeps one random order per seed, even as the library changes', () => {
+  const many: BrowseSource = { ...source, songs: Array.from({ length: 30 }, (_, i) => song(`s${i}`)) };
+  const shuffled = (from: BrowseSource, seed: number) =>
+    ids(browseLibrary(from, { kind: 'songs', sort: 'shuffle', genre: null, recents: {}, seed }));
+  const order = shuffled(many, 1);
+  assert.deepEqual(shuffled(many, 1), order, 'the same seed gives the same order');
+  assert.notDeepEqual(order, [...order].sort(), 'not alphabetical');
+  assert.notDeepEqual(shuffled(many, 2), order, 'a new seed reorders');
+  // A synced-in song and new plays don't move the rest.
+  const grown = { ...many, songs: [...many.songs, song('new', { playCount: 99, created: 99 })] };
+  assert.deepEqual(
+    shuffled(grown, 1).filter((id) => id !== 'song:new'),
+    order,
+  );
+});
+
 test('Genre counts list the most common genre first', () => {
   assert.deepEqual(genreCounts(songs), [
     ['J-Pop', 2],
