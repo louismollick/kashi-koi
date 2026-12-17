@@ -122,7 +122,8 @@ jobs:
   update:
     needs: build
     if: github.event_name == 'push'
-    runs-on: macos-26-intel
+    # Linux: exporting JS and uploading it needs no Mac, so most pushes wait on one Mac, not two.
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     # The newest push wins; the manifest uploads last, so a cancelled publish leaves the old one whole.
     concurrency:

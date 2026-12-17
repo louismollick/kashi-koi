@@ -22,6 +22,10 @@ jobs:
     if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    # One loop at a time: a manual rerun or a newer push's retry takes over from this one.
+    concurrency:
+      group: sidestore-retry
+      cancel-in-progress: true
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
