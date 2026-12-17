@@ -23,18 +23,6 @@ export function toSongLyrics(songId: string, entry: StructuredLyrics, durationMs
   return withSentences({ songId, lines: [...lines.values()], timeline });
 }
 
-/**
- * Lyrics marked synced that carry no usable timing: every line starts at the same moment, or none starts before the
- * song ends. Tapping a line can't seek anywhere sensible, so the players leave these lines inert. Expects the
- * timeline in start order, as `toSongLyrics` builds it.
- */
-export function isUnsynced(timeline: Occurrence[], durationMs: number) {
-  const first = timeline[0],
-    last = timeline.at(-1);
-  if (!first || !last) return false;
-  return (timeline.length > 1 && first.startMs === last.startMs) || (durationMs > 0 && first.startMs >= durationMs);
-}
-
 /** Keep the preceding line through gaps; -1 only before the first occurrence. */
 export function currentOccurrence(timeline: Occurrence[], positionMs: number) {
   let low = 0,
@@ -49,3 +37,7 @@ export function currentOccurrence(timeline: Occurrence[], positionMs: number) {
   }
   return index;
 }
+
+/** Lyrics whose timestamps the song never reaches (seen with broken tags that time every line past the end). They can't follow playback, so the player shows them as plain text. */
+export const isUnsynced = (timeline: Occurrence[], durationMs: number) =>
+  timeline.length > 0 && timeline[0]!.startMs >= durationMs;

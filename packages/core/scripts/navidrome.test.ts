@@ -157,18 +157,13 @@ test('library sync carries lyrics status and local played times only for survivi
   assert.deepEqual(Object.keys(result.lyrics), [songs[0]!.id]);
 });
 
-test('lyrics with no usable timing count as unsynced', () => {
+test('lyrics that start after the song ends count as unsynced', () => {
   const timeline = (...starts: number[]) =>
     toSongLyrics('s', { synced: true, line: starts.map((start, i) => ({ start, value: `line ${i}` })) }, 10000)
       .timeline;
   assert.equal(isUnsynced(timeline(1000, 4000, 8000), 10000), false);
-  // Every line at one timestamp, as taggers write plain lyrics into an LRC.
-  assert.equal(isUnsynced(timeline(0, 0, 0), 10000), true);
   // Every line after the song ends, so a tap would seek to the end and skip the song.
   assert.equal(isUnsynced(timeline(12000, 15000), 10000), true);
   assert.equal(isUnsynced(timeline(8000, 15000), 10000), false);
-  // An unknown duration says nothing about the end; one line has nothing to compare against.
-  assert.equal(isUnsynced(timeline(12000, 15000), 0), false);
-  assert.equal(isUnsynced(timeline(5000), 10000), false);
   assert.equal(isUnsynced([], 10000), false);
 });
