@@ -48,7 +48,9 @@ jobs:
        ((contains(github.event.pull_request.labels.*.name, 'ios-build') &&
          contains(fromJSON('["synchronize", "reopened"]'), github.event.action)) ||
         (github.event.action == 'labeled' && github.event.label.name == 'ios-build')))
-    runs-on: macos-26
+    # Intel, not arm64 (macos-26): GitHub's arm64 Macs have been short since November 2026 and
+    # often never pick a job up (actions/runner-images#15291). Same image and Xcode otherwise.
+    runs-on: macos-26-intel
     timeout-minutes: 60
     # Shared with cleanup so closing a PR cancels its in-flight build.
     concurrency:
@@ -120,7 +122,7 @@ jobs:
   update:
     needs: build
     if: github.event_name == 'push'
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 30
     # The newest push wins; the manifest uploads last, so a cancelled publish leaves the old one whole.
     concurrency:

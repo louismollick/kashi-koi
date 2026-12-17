@@ -1,0 +1,55 @@
+name: SideStore retry
+
+# GitHub has been short on hosted Macs since November 2026 (actions/runner-images#15291). A job
+# that gets no machine waits 15 minutes, then is cancelled with "The job was not acquired by
+# Runner of type hosted" and no steps run. This reruns a main SideStore run that failed only
+# that way, until it gets machines or a newer push replaces it.
+#
+# One job loops instead of rerunning once per failure: runs started with GITHUB_TOKEN don't
+# trigger workflow_run again, so a rerun's failure would never come back here.
+
+on:
+  workflow_run:
+    workflows: [SideStore]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+    steps:
+      - run: |
+          # Failed jobs of the run's latest attempt, and whether every one failed for want of a machine.
+          only_no_machine() {
+            local jobs
+            jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" \
+              --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .id')
+            [ -n "$jobs" ] || return 1
+            for job in $jobs; do
+              grep -q 'not acquired by Runner' <<<"$(gh api "repos/$GH_REPO/check-runs/$job/annotations" \
+                --jq '.[].message')" || return 1
+            done
+          }
+          for try in $(seq 1 12); do
+            # A rerun of a replaced run would cancel the newer one: they share a concurrency group.
+            newest=$(gh run list --workflow sidestore.yml --branch main --event push --limit 1 \
+              --json databaseId --jq '.[0].databaseId')
+            [ "$newest" = "$RUN_ID" ] || { echo "::notice::A newer push replaced run $RUN_ID."; exit 0; }
+            [ "$(gh run view "$RUN_ID" --json conclusion --jq .conclusion)" != success ] || exit 0
+            only_no_machine || { echo "::notice::Run $RUN_ID failed for another reason; not retrying."; exit 0; }
+            echo "Retry $try: no machine picked up run $RUN_ID."
+            gh run rerun "$RUN_ID" --failed
+            sleep 30
+            gh run watch "$RUN_ID" --interval 60 >/dev/null || true
+          done
+          echo "::error::Run $RUN_ID still had no machine after 12 retries."
+          exit 1
