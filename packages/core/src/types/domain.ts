@@ -54,6 +54,10 @@ export type Song = {
   playCount?: number;
   /** Genre tags from the server, missing until the next sync for libraries saved before they existed. */
   genres?: string[];
+  /** Beats per minute from the file's BPM tag. Missing when untagged or until the next sync. */
+  bpm?: number;
+  /** Lowercase mood labels from the file's MOOD tag (`energetic`, `chill`...), feeding Home's mood mixes. */
+  moods?: string[];
   /**
    * Navidrome's "recently added" time, epoch ms: the scan date by default on 0.65+ (`RecentlyAddedBy`), the file's
    * creation date on older servers. Missing until the next sync for libraries saved before it existed.

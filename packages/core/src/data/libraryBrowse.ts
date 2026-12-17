@@ -10,6 +10,7 @@ import {
   getVisibleSongs,
   useLibraryFilters,
 } from './libraryVisibility';
+import { buildMixes } from './mixes';
 
 /** The Library's type buttons. `all` mixes every kind in one list. */
 export const browseKinds = ['all', 'albums', 'artists', 'songs', 'playlists'] as const;
@@ -248,7 +249,7 @@ export function useLibraryBrowse({
   return { items, genres, hidden: kind === 'playlists' ? hidden.playlists : hidden.songs };
 }
 
-/** Home's two shelves: the newest visible songs, and the most played ones not yet perfect. */
+/** Home's shelves: the newest visible songs, the mood and genre mixes, and the most played songs not yet perfect. */
 export function useHomeShelves({ added, played }: { added: number; played: number }) {
   const songs = libraryStore((state) => state.songs),
     lyrics = libraryStore((state) => state.lyrics);
@@ -257,6 +258,7 @@ export function useHomeShelves({ added, played }: { added: number; played: numbe
   const visible = useMemo(() => getVisibleSongs(songs, filters), [songs, filters]);
   return {
     recentlyAdded: useMemo(() => getRecentlyAdded(filters, added, visible), [filters, added, visible]),
+    mixes: useMemo(() => buildMixes(visible), [visible]),
     playedNotPerfect: useMemo(() => playedNotPerfect(visible, lyrics, fog, played), [visible, lyrics, fog, played]),
   };
 }

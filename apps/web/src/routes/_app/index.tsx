@@ -82,7 +82,7 @@ function HomeScreen() {
   return (
     <Screen header={<Hud />}>
       <div className="px-[14px] pb-4">
-        <HomeShelves added={6} played={5} columns={2} />
+        <HomeShelves added={4} played={4} columns={2} />
       </div>
     </Screen>
   );

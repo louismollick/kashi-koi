@@ -26,6 +26,10 @@ export type ServerSong = {
   /** Single genre tag; OpenSubsonic servers also send every genre in `genres`. */
   genre?: string;
   genres?: { name: string }[];
+  /** OpenSubsonic: beats per minute from the file's BPM tag, 0 or missing when untagged. */
+  bpm?: number;
+  /** OpenSubsonic: the file's MOOD tag values, e.g. `energetic`, `chill`. */
+  moods?: string[];
   /** ISO 8601. Navidrome sends its "recently added" time; see `Song.created`. */
   created?: string;
 };

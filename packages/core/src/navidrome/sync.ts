@@ -27,6 +27,18 @@ function songGenres(song: ServerSong) {
   return genres.length ? genres : undefined;
 }
 
+/** Mood labels, lowercase and deduped. A tag may hold several values in one string ("chill; happy"), so split those. */
+function songMoods(song: ServerSong) {
+  const moods = [
+    ...new Set(
+      (song.moods ?? [])
+        .flatMap((mood) => mood.split(/[;/,]/).map((part) => part.trim().toLowerCase()))
+        .filter(Boolean),
+    ),
+  ];
+  return moods.length ? moods : undefined;
+}
+
 let running: Promise<void> | null = null;
 let generation = 0;
 export async function cancelSync() {
@@ -142,6 +154,8 @@ export function syncLibrary(
       played: song.played ? Date.parse(song.played) || undefined : undefined,
       playCount: song.playCount || undefined,
       genres: songGenres(song),
+      bpm: song.bpm || undefined,
+      moods: songMoods(song),
       created: song.created ? Date.parse(song.created) || undefined : undefined,
       lyricsStatus: 'unchecked',
     }));

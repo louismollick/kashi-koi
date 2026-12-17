@@ -415,8 +415,10 @@ test('sync reads when Navidrome added each song', async () => {
                   created: '2026-11-02T08:30:00Z',
                   playCount: 7,
                   genres: [{ name: 'J-Rock' }, { name: 'Anime' }],
+                  bpm: 172,
+                  moods: [' Energetic ', 'happy; Aggressive', 'energetic'],
                 },
-                { ...song, id: 'undated', genre: 'J-Pop' },
+                { ...song, id: 'undated', genre: 'J-Pop', bpm: 0, moods: [] },
               ],
               album: [],
             },
@@ -433,6 +435,14 @@ test('sync reads when Navidrome added each song', async () => {
       [
         [7, ['J-Rock', 'Anime']],
         [undefined, ['J-Pop']],
+      ],
+    );
+    // BPM and moods from the tagger: moods split, trimmed, lowercased and deduped; empty tags stay missing.
+    assert.deepEqual(
+      libraryStore.getState().songs.map((song) => [song.bpm, song.moods]),
+      [
+        [172, ['energetic', 'happy', 'aggressive']],
+        [undefined, undefined],
       ],
     );
   } finally {
