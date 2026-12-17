@@ -49,9 +49,10 @@ jobs:
          contains(fromJSON('["synchronize", "reopened"]'), github.event.action)) ||
         (github.event.action == 'labeled' && github.event.label.name == 'ios-build')))
     # Intel, not arm64 (macos-26): GitHub's arm64 Macs have been short since November 2026 and
-    # often never pick a job up (actions/runner-images#15291). Same image and Xcode otherwise.
+    # often never pick a job up (actions/runner-images#15291). Same image and Xcode, but a full
+    # IPA build takes over an hour here; pushes that only change JS skip it.
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    timeout-minutes: 150
     # Shared with cleanup so closing a PR cancels its in-flight build.
     concurrency:
       group: sidestore-${{ github.event.pull_request.number || 'main' }}
