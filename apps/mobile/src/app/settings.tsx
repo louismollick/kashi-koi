@@ -110,7 +110,7 @@ function Field({
  * native code, or Check for updates. Builds without updates (PRs, dev) only show the commit.
  */
 function BuildSection() {
-  const { isUpdatePending, isDownloading, downloadedUpdate } = Updates.useUpdates();
+  const { isUpdatePending, downloadedUpdate } = Updates.useUpdates();
   const { checking, failed, checkedAt, sidestore } = updateStore();
   const offline = settingsStore((state) => state.offlineMode);
   // A SideStore build replaces any downloaded update, like the header tag says.
@@ -146,13 +146,13 @@ function BuildSection() {
           detail={
             offline
               ? 'Off in Offline mode'
-              : checking || isDownloading
+              : checking
                 ? 'Checking…'
                 : checkedAt && !failed
                   ? `Up to date · ${when(checkedAt)}`
                   : undefined
           }
-          disabled={offline || checking || isDownloading}
+          disabled={offline || checking}
           onPress={() => void checkForUpdate()}
         >
           <Icon name="refresh" size={18} color={colors.lavender} />
