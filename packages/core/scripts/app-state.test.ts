@@ -1682,22 +1682,29 @@ test('Japanese visibility requires a Japanese line in scanned synced lyrics', ()
     },
   });
   assert.equal(hasJapaneseLyrics(japanese.id), true);
-  for (const song of [english, missing, unchecked, unsynced]) {
-    assert.equal(hasJapaneseLyrics(song.id), false);
-    assert.equal(isHiddenSong(song, { hideUnsynced: false, hideNonJapanese: true }), true);
-  }
+  for (const song of [english, missing, unchecked, unsynced]) assert.equal(hasJapaneseLyrics(song.id), false);
+  // Without synced lyrics a song's language is unknown, so only the synced filter hides it.
+  for (const song of [english, missing, unchecked, unsynced])
+    assert.equal(
+      isHiddenSong(song, { hideUnsynced: false, hideNonJapanese: true }),
+      song.lyricsStatus === 'synced',
+      song.id,
+    );
   assert.deepEqual(getVisibleSongs(source, { hideUnsynced: false, hideNonJapanese: false }), source);
   assert.deepEqual(getVisibleSongs(source, { hideUnsynced: true, hideNonJapanese: false }), [
     english,
     japanese,
     missing,
   ]);
-  for (const hideUnsynced of [false, true]) {
-    const filters = { hideUnsynced, hideNonJapanese: true };
-    assert.deepEqual(getVisibleSongs(source, filters), [japanese]);
-    assert.deepEqual(getVisibleLibrary(filters).songs, [japanese]);
-    assert.deepEqual(getRecentlyAdded(filters, 6, source), [japanese]);
-  }
+  assert.deepEqual(getVisibleSongs(source, { hideUnsynced: false, hideNonJapanese: true }), [
+    japanese,
+    unchecked,
+    unsynced,
+  ]);
+  const filters = { hideUnsynced: true, hideNonJapanese: true };
+  assert.deepEqual(getVisibleSongs(source, filters), [japanese]);
+  assert.deepEqual(getVisibleLibrary(filters).songs, [japanese]);
+  assert.deepEqual(getRecentlyAdded(filters, 6, source), [japanese]);
   libraryStore.getState().setLyricsResult(japanese.id, 'synced', { ...japaneseLyrics, lines: [] });
   assert.equal(hasJapaneseLyrics(japanese.id), false);
 });

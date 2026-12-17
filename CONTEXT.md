@@ -53,7 +53,7 @@ Lyrics with a timestamp per line, which is what the app needs to follow, mark an
 _Avoid_: Timed lyrics, LRC
 
 **Hidden song**:
-A song without synced lyrics, left out of browsing, search, Recently added and queues while the hide setting is on (the default). An album or artist with no visible songs is hidden too.
+A song left out of browsing, search, Recently added and queues by one of two settings, both on by default: one hides songs without synced lyrics, the other hides songs whose synced lyrics have no Japanese line. Each works alone; a song without synced lyrics has no language to judge, so only the first hides it. An album or artist with no visible songs is hidden too. In Offline mode only downloads are listed, and only songs with synced Japanese lyrics can be downloaded, so the settings change nothing there unless a rescan later found a download without them.
 _Avoid_: Filtered song, unsupported song
 
 **Lyrics scan**:
