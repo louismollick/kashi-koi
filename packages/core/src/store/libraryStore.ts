@@ -25,7 +25,7 @@ const emptyLyrics = withSentences({ songId: '', lines: [], timeline: [] });
 /**
  * The in-memory library is seeded from SQLite at boot, or fixtures in Node tests.
  *
- * Visibility (Hidden song) depends on each song's `lyricsStatus` and whether its lyrics have Japanese. Both change
+ * Visibility (Hidden song) depends on each song's `lyricsStatus` and its lyrics' language. Both change
  * only in `setLibrary` and `setLyricsResults`, which replace `songs` too. Translation and analysis updates replace
  * `lyrics` alone, so visibility consumers subscribe to `songs` and never to `lyrics`.
  */
