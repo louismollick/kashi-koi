@@ -34,7 +34,10 @@ function Scrubber() {
   );
 }
 
-/** "Quiz" and its switch. Off and disabled until the song has an analysis to quiz from. */
+/**
+ * "Quiz" above its switch, so the item is no wider than the switch. Off and disabled until the song has an analysis
+ * to quiz from.
+ */
 function QuizSwitch({ song }: { song: Song }) {
   const quizToggle = appStore((state) => state.quizToggle);
   // Re-render when the analysis or translations land, so the switch enables itself.
@@ -43,7 +46,7 @@ function QuizSwitch({ song }: { song: Song }) {
   const toggle = () => appStore.getState().setQuizToggle(!quizToggle);
   return (
     // The label toggles too; the switch stays the one accessible control.
-    <Pressable accessible={false} disabled={disabled} onPress={toggle} style={[styles.row, { gap: 8 }]}>
+    <Pressable accessible={false} disabled={disabled} onPress={toggle} style={{ alignItems: 'center', gap: 4 }}>
       <Label pixel style={{ fontSize: 20, color: quizToggle ? colors.text : colors.lavender }}>
         Quiz
       </Label>
