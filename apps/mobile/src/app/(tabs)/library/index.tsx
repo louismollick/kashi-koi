@@ -122,12 +122,24 @@ export default function LibraryScreen() {
           />
         </PixelFrame>
       </View>
-      <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 14, paddingBottom: 10 }}>
+      <View style={[styles.row, { gap: 6, paddingHorizontal: 14, paddingBottom: 10 }]}>
         {browseKinds.map((value) => (
           <PixelButton key={value} on={kind === value} onPress={() => setKind(value)}>
             {kindLabels[value]}
           </PixelButton>
         ))}
+        {/* The sort bar below is full on phones, so shuffle ends this row. */}
+        <View style={{ marginLeft: 'auto' }}>
+          <IconButton
+            plain
+            name="shuffle"
+            label="Shuffle list"
+            size={28}
+            iconScale={0.75}
+            color={sort === 'shuffle' ? colors.coral : colors.dim}
+            onPress={() => changeSort('shuffle')}
+          />
+        </View>
       </View>
       <View
         style={[
@@ -142,21 +154,9 @@ export default function LibraryScreen() {
           },
         ]}
       >
-        <View style={[styles.row, { gap: 6 }]}>
-          <Dropdown label="Sort" value={sort} options={sortOptions} onChange={changeSort} />
-          <IconButton
-            plain
-            name="shuffle"
-            label="Shuffle list"
-            size={28}
-            iconScale={0.75}
-            color={sort === 'shuffle' ? colors.coral : colors.dim}
-            onPress={() => changeSort('shuffle')}
-          />
-        </View>
+        <Dropdown label="Sort" value={sort} options={sortOptions} onChange={changeSort} />
         <Dropdown label="Genre" value={genre} options={genreOptions} active={!!genre} onChange={setGenre} />
-        {/* Shrinks so a long note wraps on narrow phones instead of running off the edge. */}
-        <View style={{ marginLeft: 'auto', flexShrink: 1 }}>
+        <View style={{ marginLeft: 'auto' }}>
           <HiddenSongsRow inline count={hidden} kind={kind === 'playlists' ? 'playlists' : 'songs'} />
         </View>
       </View>

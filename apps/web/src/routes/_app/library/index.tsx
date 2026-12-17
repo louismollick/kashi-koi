@@ -105,19 +105,18 @@ function LibraryScreen() {
   // Picking Shuffled, or tapping the shuffle button (even when already shuffled), deals a new random order.
   const changeSort = (value: BrowseSort) =>
     setSearch({ sort: value, seed: value === 'shuffle' ? newShuffleSeed() : undefined });
-  const sortControls = (
-    <span className="flex items-center gap-1.5">
-      <Dropdown label="Sort" value={sort} options={sortOptions} onChange={changeSort} />
-      <IconButton
-        plain
-        name="shuffle"
-        label="Shuffle list"
-        size={28}
-        iconScale={0.75}
-        color={sort === 'shuffle' ? colors.coral : colors.dim}
-        onPress={() => changeSort('shuffle')}
-      />
-    </span>
+  const sortDropdown = <Dropdown label="Sort" value={sort} options={sortOptions} onChange={changeSort} />;
+  // Next to Sort on the desktop; on phones the sort bar is full, so it ends the type row instead.
+  const shuffleButton = (
+    <IconButton
+      plain
+      name="shuffle"
+      label="Shuffle list"
+      size={28}
+      iconScale={0.75}
+      color={sort === 'shuffle' ? colors.coral : colors.dim}
+      onPress={() => changeSort('shuffle')}
+    />
   );
   // While a sync or lyrics scan runs, an empty unfiltered list is still loading: the lyric filters hide songs
   // until their lyrics are checked.
@@ -157,7 +156,7 @@ function LibraryScreen() {
         className={
           desktop
             ? 'mt-2 flex items-center gap-1.5 border-t-2 border-line px-[14px] pt-3 pb-2'
-            : 'flex gap-1.5 px-[14px] pb-[10px]'
+            : 'flex items-center gap-1.5 px-[14px] pb-[10px]'
         }
       >
         {browseKinds.map((value) => (
@@ -165,9 +164,13 @@ function LibraryScreen() {
             {kindLabels[value]}
           </PixelButton>
         ))}
+        {!desktop && <span className="ml-auto">{shuffleButton}</span>}
         {desktop && (
           <span className="ml-auto flex items-center gap-[14px]">
-            {sortControls}
+            <span className="flex items-center gap-1.5">
+              {sortDropdown}
+              {shuffleButton}
+            </span>
             <Dropdown
               label="Genre"
               value={genre}
@@ -180,7 +183,7 @@ function LibraryScreen() {
       </div>
       {!desktop && (
         <div className="flex items-center gap-4 border-y-2 border-line px-[14px] py-[7px]">
-          {sortControls}
+          {sortDropdown}
           <Dropdown
             label="Genre"
             value={genre}
