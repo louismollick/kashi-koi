@@ -254,7 +254,7 @@ type AppState = {
   addedId: string | null;
   addedExpiresAt: number | null;
   nextReviewId: number;
-  /** When each song, album, artist or playlist was last played from, for the Library's Recents order. */
+  /** When each song, album, artist or playlist was last played from, for the Library's Recently played order. */
   recents: Record<string, number>;
   /**
    * `index` picks which occurrence of a song that appears twice in `list` plays. `from` is what the user played from
@@ -305,7 +305,7 @@ type AppState = {
 /** What playback started from: `song:<id>`, `album:<id>`, `artist:<id>` or `playlist:<id>`. */
 export type RecentSource = `${'song' | 'album' | 'artist' | 'playlist'}:${string}`;
 
-/** Recents keeps the newest few hundred sources, so the saved blob stays small. */
+/** `recents` keeps the newest few hundred sources, so the saved blob stays small. */
 const RECENTS_KEPT = 300;
 function withRecent(recents: Record<string, number>, source: RecentSource) {
   const next: Record<string, number> = { ...recents, [source]: Date.now() };

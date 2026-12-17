@@ -32,7 +32,7 @@ const source: BrowseSource = {
 };
 const ids = (items: ReturnType<typeof browseLibrary>) => items.map((item) => `${item.kind}:${item.id}`);
 
-test('Recents puts what was played from first, then everything else newest first', () => {
+test('Recently played puts what was played from first, then everything else newest first', () => {
   const items = browseLibrary(source, { kind: 'all', sort: 'recents', genre: null, recents: { 'album:al2': 100 } });
   // al2 was played from; song c's own last play counts too; the rest follow by newest song added.
   assert.deepEqual(ids(items).slice(0, 2), ['album:al2', 'song:c']);

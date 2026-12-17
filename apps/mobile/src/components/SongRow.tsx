@@ -19,8 +19,9 @@ export const songRowHeight = 54;
 /**
  * A song in the Library, Home, an album's numbered list or Up next: cover (or track number), title, `subtitle`
  * (default the artist) and its percentage over its fog strip. Tapping plays it with `queue` (stable ids, default just
- * this song) as the queue, unless `onPress` overrides it; `from` is what the Library's Recents records. Long-press
- * opens the song menu unless `onLongPress` overrides it. `accessory` sits at the right edge, like Up next's drag handle.
+ * this song) as the queue, unless `onPress` overrides it; `from` is what the Library's Recently played sort records.
+ * Long-press opens the song menu unless `onLongPress` overrides it. `accessory` sits at the right edge, like Up next's
+ * drag handle.
  */
 export const SongRow = memo(function SongRow({
   song,
