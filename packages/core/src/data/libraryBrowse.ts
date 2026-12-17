@@ -152,7 +152,8 @@ export function browseLibrary(
     added: (a, b) => added(b) - added(a) || byName(a, b),
     played: (a, b) => plays(b) - plays(a) || byName(a, b),
     name: byName,
-    shuffle: (a, b) => rank(a) - rank(b) || byName(a, b),
+    // Ties fall back to the item's key, not its name, so a renamed item keeps its place.
+    shuffle: (a, b) => rank(a) - rank(b) || (sourceKey(a) < sourceKey(b) ? -1 : 1),
   };
   return items.sort(compare[sort]);
 }
