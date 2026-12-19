@@ -1,6 +1,6 @@
 # Kashi server
 
-Creates and serves song analyses (ADR 0003). One process runs the HTTP API and a worker that analyses one song at a time with `claude -p` on the owner's Claude subscription. Analyses are keyed by a fingerprint of the lyrics. The worker requires English analysis text and retains the source lines for on-demand sentence breakdowns. Breakdowns contain Japanese chunks and readings. Completed job lines are cleared; the analysis row keeps them.
+Creates and serves song analyses (ADR 0003). One process runs the HTTP API and a worker that analyses one song at a time with `codex exec` (default) or `claude -p`, on the owner's ChatGPT or Claude subscription. Analyses are keyed by a fingerprint of the lyrics. The worker requires English analysis text and retains the source lines for on-demand sentence breakdowns. Breakdowns contain Japanese chunks and readings. Completed job lines are cleared; the analysis row keeps them.
 
 Node 24, port 8787. Commands run from the repository root.
 
@@ -10,18 +10,20 @@ Node 24, port 8787. Commands run from the repository root.
 | --- | --- | --- |
 | `KASHI_ADMIN_TOKEN` | required | Bearer token for creating analyses and breakdowns |
 | `KASHI_DATA_DIR` | `./data` (`/data` in Docker) | SQLite database |
-| `KASHI_MODEL` | `claude-opus-5-5` | Claude model |
-| `KASHI_EFFORT` | `medium` | Analysis `--effort` |
-| `KASHI_BREAKDOWN_EFFORT` | `low` | Breakdown `--effort` |
+| `KASHI_PROVIDER` | `codex` | `codex` or `claude` |
+| `KASHI_MODEL` | `gpt-6.1-sol` (Codex), `claude-opus-5-5` (Claude) | |
+| `KASHI_EFFORT` | `medium` | Analysis reasoning effort |
+| `KASHI_BREAKDOWN_EFFORT` | `low` | Breakdown reasoning effort |
 | `PORT` | `8787` | |
-| `CLAUDE_CODE_OAUTH_TOKEN` | required in Docker | Claude login from `claude setup-token`. Locally, an existing `claude` login also works |
+| `CODEX_HOME` | `~/.codex` (`/data/codex` in Docker) | Codex login |
+| `CLAUDE_CODE_OAUTH_TOKEN` | Claude in Docker | Claude login from `claude setup-token`. Locally, an existing `claude` login also works |
 | `NAVIDROME_URL`, `NAVIDROME_USER`, `NAVIDROME_PASSWORD` | | Backfill only |
 
 ## Local
 
 ```sh
 npm ci
-claude auth login
+codex login   # or: claude auth login, with KASHI_PROVIDER=claude
 KASHI_ADMIN_TOKEN=dev npm start -w @kashi-koi/server
 ```
 
@@ -29,22 +31,26 @@ npm runs workspace scripts in `apps/server`, so the database lands in `apps/serv
 
 ## Docker
 
-`apps/server/compose.yaml` is the VPS example. Run `claude setup-token` on any machine, then put the token in `apps/server/.env` as `CLAUDE_CODE_OAUTH_TOKEN` along with the rest of the environment.
+`apps/server/compose.yaml` is the VPS example. Put the environment in `apps/server/.env`, start it, then log Codex in once. The login is saved in the data volume and survives image updates:
 
 ```sh
 cd apps/server
 docker compose up -d
+docker compose exec server sh -c 'mkdir -p "$CODEX_HOME" && codex login --device-auth'
+docker compose exec server codex login status
 ```
 
-For a local eval in the image, build from the repository root and pass the token:
+For Claude instead, set `KASHI_PROVIDER=claude` and `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token` on any machine).
+
+For a local eval in the image on Claude, build from the repository root and pass the token:
 
 ```sh
 docker build -f apps/server/Dockerfile -t kashi-koi-server:local .
-docker run --rm -e CLAUDE_CODE_OAUTH_TOKEN \
+docker run --rm -e KASHI_PROVIDER=claude -e CLAUDE_CODE_OAUTH_TOKEN \
   kashi-koi-server:local node --import tsx apps/server/src/eval.ts kaeru
 ```
 
-The image pins Claude Code 2.1.337 and turns off its autoupdater and nonessential traffic.
+The image pins Codex 0.179.0 and Claude Code 2.1.337, and turns off Claude Code's autoupdater and nonessential traffic.
 
 ## API
 
@@ -78,7 +84,7 @@ docker compose exec server node --import tsx apps/server/src/backfill.ts
 
 ## Eval
 
-Runs the same two-attempt validation and quiz dropping as the worker on the original lyrics in `apps/server/eval/` and prints each analysis next to its lines, with About, gap phrases and decoy reasons, first-attempt advice, dropped quizzes, timings and fixture checks. It uses the real Claude login and spends subscription usage. Pass a fixture name to run only that one, or a path (containing `/`) to run any fixture file. Paths are relative to where you run the command.
+Runs the same two-attempt validation and quiz dropping as the worker on the original lyrics in `apps/server/eval/` and prints each analysis next to its lines, with About, gap phrases and decoy reasons, first-attempt advice, dropped quizzes, timings and fixture checks. It uses the real `KASHI_PROVIDER` login and spends subscription usage. Pass a fixture name to run only that one, or a path (containing `/`) to run any fixture file. Paths are relative to where you run the command.
 
 ```sh
 npm run eval -w @kashi-koi/server
@@ -89,9 +95,13 @@ docker compose exec server node --import tsx apps/server/src/eval.ts kaeru
 
 A fixture is `{title, artist?, lines, checks?}`. `checks` is only printed in the report, never sent to the model.
 
-## Claude
+## Codex and Claude
 
-Each analysis or breakdown runs `claude -p` in a fresh empty temp directory, with the prompt on stdin and the JSON schema in `--json-schema`; the answer is the result's `structured_output`. Analyses have a 5 minute timeout per attempt; breakdowns have 60 seconds. A short `--system-prompt` replaces Claude Code's coding-agent prompt, `--tools ""` turns every tool off, and `--safe-mode` with `--strict-mcp-config` keeps the host's CLAUDE.md, skills, plugins, hooks and MCP servers out of analyses, while the login still works. Sessions are not saved.
+Codex runs `codex exec` in a fresh empty temp directory with the prompt on stdin, the JSON schema in `--output-schema` and the answer read from `-o`. It is ephemeral and read-only, ignores the host's config, rules, apps and plugins, and has shell and web search off.
+
+Claude runs `claude -p` in a fresh empty temp directory, with the prompt on stdin and the JSON schema in `--json-schema`; the answer is the result's `structured_output`. A short `--system-prompt` replaces Claude Code's coding-agent prompt, `--tools ""` turns every tool off, and `--safe-mode` with `--strict-mcp-config` keeps the host's CLAUDE.md, skills, plugins, hooks and MCP servers out of analyses, while the login still works. Sessions are not saved.
+
+With either, analyses have a 5 minute timeout per attempt; breakdowns have 60 seconds. Switching provider or model does not redo existing analyses: they are keyed by lyrics, and the model is only recorded.
 
 Usage and rate limits pause the queue instead of failing the job.
 
