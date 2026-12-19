@@ -117,9 +117,8 @@ test('ClaudeAnalyzer runs claude -p with the prompt on stdin in an empty directo
     hasSchemaUri: false,
   });
 
-  const { args, stdin, cwd, cwdEntries, envKeys } = called();
+  const { args, stdin, cwd, cwdEntries } = called();
   assert.equal(stdin, buildPrompt(input));
-  assert.ok(envKeys.includes('PATH') && !envKeys.includes('KASHI_ADMIN_TOKEN'));
   assert.deepEqual(cwdEntries, []);
   assert.ok(!existsSync(cwd));
   const schema = args[args.indexOf('--json-schema') + 1];
@@ -295,8 +294,9 @@ fs.writeFileSync(args[args.indexOf('-o') + 1], JSON.stringify({ ...${JSON.string
     schemaKeys: ['title', 'about', 'lines', 'sentences'],
   });
 
-  const { args, stdin, cwd, cwdEntries } = called();
+  const { args, stdin, cwd, cwdEntries, envKeys } = called();
   assert.equal(stdin, buildPrompt(input));
+  assert.ok(envKeys.includes('PATH') && !envKeys.includes('KASHI_ADMIN_TOKEN'));
   assert.deepEqual(cwdEntries, []);
   assert.ok(!existsSync(cwd));
   const schemaPath = args[args.indexOf('--output-schema') + 1];
