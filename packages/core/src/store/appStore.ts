@@ -270,7 +270,7 @@ type AppState = {
   startAlbum: (albumId: string, shuffle?: boolean) => void;
   startArtist: (artistId: string, shuffle?: boolean) => void;
   startPlaylist: (playlistId: string, shuffle?: boolean) => void;
-  /** Play songs as a shuffled queue, as Home's mixes do. */
+  /** Play songs as a shuffled queue, as a mix page's Shuffle does. */
   startShuffled: (songIds: string[]) => void;
   /** The song that replays when it ends instead of advancing; skipping or starting any song turns it off. */
   repeatSongId: string | null;

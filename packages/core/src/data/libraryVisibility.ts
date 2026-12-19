@@ -86,20 +86,19 @@ export function getVisibleLibrary(
   return { songs: visibleSongs, albums: visibleAlbums, artists: visibleArtists };
 }
 
-/**
- * Fill the short Home shortcut list with the newest visible songs on the server. Songs scanned together, like a
- * whole album, keep album and track order.
- */
+/** Sorts songs newest on the server first. Songs scanned together, like a whole album, keep album and track order. */
+export const newestFirst = (a: Song, b: Song) =>
+  (b.created ?? 0) - (a.created ?? 0) ||
+  a.albumId.localeCompare(b.albumId) ||
+  (a.disc ?? 0) - (b.disc ?? 0) ||
+  (a.track ?? 0) - (b.track ?? 0) ||
+  a.id.localeCompare(b.id);
+
+/** Fill the short Home shortcut list with the newest visible songs on the server. */
 export function getRecentlyAdded(filters: LibraryFilters, limit: number, source = libraryStore.getState().songs) {
   return getVisibleSongs(source, filters)
     .filter((song) => song.created)
-    .sort(
-      (a, b) =>
-        b.created! - a.created! ||
-        a.albumId.localeCompare(b.albumId) ||
-        (a.disc ?? 0) - (b.disc ?? 0) ||
-        (a.track ?? 0) - (b.track ?? 0),
-    )
+    .sort(newestFirst)
     .slice(0, limit);
 }
 

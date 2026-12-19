@@ -53,15 +53,14 @@ function QuickTile({ song, queue }: { song: Song; queue: string[] }) {
   );
 }
 
-/** One mix: a cover from one of its songs, its title and song count. Plays every song in it, shuffled. */
+/** One mix: a cover from one of its songs, its title and song count. Opens the mix's page. */
 function MixTile({ mix }: { mix: Mix }) {
-  const openPlayer = useOpenPlayer();
   const first = getSong(mix.coverSongId);
   return (
-    <button
-      type="button"
-      aria-label={`Play ${mix.title} mix`}
-      onClick={() => openPlayer(() => appStore.getState().startShuffled(mix.songIds))}
+    <Link
+      to="/mix/$id"
+      params={{ id: mix.id }}
+      aria-label={`${mix.title} mix`}
       className="flex h-[46px] min-w-0 items-center gap-2 text-left transition-[filter] active:opacity-70 hover:brightness-125"
     >
       {first && <Cover song={getAlbum(first.albumId) ?? first} size={46} />}
@@ -73,7 +72,7 @@ function MixTile({ mix }: { mix: Mix }) {
           {mix.songIds.length.toLocaleString()} songs
         </Label>
       </span>
-    </button>
+    </Link>
   );
 }
 

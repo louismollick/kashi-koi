@@ -249,6 +249,16 @@ export function useLibraryBrowse({
   return { items, genres, hidden: kind === 'playlists' ? hidden.playlists : hidden.songs };
 }
 
+/** One mix by id (`mood:chill`, `genre:Rock`) from the visible songs, or undefined once it no longer has enough. */
+export function useMix(id: string) {
+  const songs = libraryStore((state) => state.songs);
+  const filters = useLibraryFilters();
+  return useMemo(
+    () => buildMixes(getVisibleSongs(songs, filters), Infinity).find((mix) => mix.id === id),
+    [songs, filters, id],
+  );
+}
+
 /** Home's shelves: the newest visible songs, the mood and genre mixes, and the most played songs not yet perfect. */
 export function useHomeShelves({ added, played }: { added: number; played: number }) {
   const songs = libraryStore((state) => state.songs),

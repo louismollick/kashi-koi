@@ -2,7 +2,7 @@ import { useAvailableReviewList } from '@kashi-koi/core/data/reviewVisibility';
 import { isDue } from '@kashi-koi/core/lyrics/review';
 import type { IconName } from '@kashi-koi/design/icons';
 import { colors } from '@kashi-koi/design/tokens';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import { useNow } from '@/hooks/useNow';
 import { Icon } from './Icon';
 import { MiniPlayer } from './MiniPlayer';
@@ -43,6 +43,8 @@ export function DueBadge({ count, className }: { count: number; className?: stri
 /** Mini player and tabs for the phone layout; they stay mounted while browsing the three main screens. */
 export function TabBar() {
   const count = useDueCount();
+  // Mix pages open from Home, so Home stays lit on them, as on iOS.
+  const onMix = useLocation({ select: (location) => location.pathname.startsWith('/mix/') });
   return (
     <nav aria-label="Main" className="shrink-0 bg-bg pb-[max(calc(env(safe-area-inset-bottom)-4px),10px)]">
       <MiniPlayer />
@@ -54,7 +56,8 @@ export function TabBar() {
             activeOptions={{ exact: tab.to === '/' }}
             className="flex flex-1 flex-col items-center gap-0.5 transition-[filter] active:opacity-70 hover:brightness-125"
           >
-            {({ isActive }) => {
+            {({ isActive: linkActive }) => {
+              const isActive = linkActive || (tab.to === '/' && onMix);
               const color = isActive ? colors.coral : colors.lavender;
               return (
                 <>

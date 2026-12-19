@@ -13,7 +13,7 @@ import { IconButton, Label, styles } from './ui';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 
 const tabs = [
-  { name: 'index', title: 'Home', icon: 'home', activeIcon: 'homeFilled' },
+  { name: '(home)', title: 'Home', icon: 'home', activeIcon: 'homeFilled' },
   { name: 'library', title: 'Library', icon: 'musicFilled', activeIcon: 'musicFilled' },
   { name: 'review', title: 'Review', icon: 'book', activeIcon: 'book' },
 ] as const;

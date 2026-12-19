@@ -53,7 +53,7 @@ function Hud() {
       />
       <View style={[styles.row, { position: 'absolute', top, left: 12, right: 14 }]}>
         <Image
-          source={require('../../../assets/kashikoi-logo.png')}
+          source={require('../../../../assets/kashikoi-logo.png')}
           style={{ width: 102, height: 34 }}
           contentFit="contain"
           accessibilityLabel="Kashi-Koi!"

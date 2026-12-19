@@ -4,13 +4,13 @@ import { colors } from '@/constants/theme';
 import { Icon } from './Icon';
 import { Button, Label, styles } from './ui';
 
-/** Play and Shuffle for an album, artist or playlist page. `start` builds the queue; the player opens first. */
+/** Play and Shuffle for an album, artist, playlist or mix page. `start` builds the queue; the player opens first. */
 export function PlayButtons({
   noun,
   disabled,
   start,
 }: {
-  noun: 'album' | 'artist' | 'playlist';
+  noun: 'album' | 'artist' | 'playlist' | 'mix';
   disabled: boolean;
   start: (shuffle: boolean) => void;
 }) {

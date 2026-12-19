@@ -13,7 +13,7 @@ export default function TabsLayout() {
       // A quick cross-fade with a slight slide (150 ms), instead of a hard cut between tabs.
       screenOptions={{ headerShown: false, animation: 'shift', sceneStyle: { backgroundColor: colors.bg } }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home' }} />
+      <Tabs.Screen name="(home)" options={{ title: 'Home' }} />
       <Tabs.Screen name="library" options={{ title: 'Library' }} />
       <Tabs.Screen name="review" options={{ title: 'Review' }} />
     </Tabs>

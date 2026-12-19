@@ -84,6 +84,10 @@ _Avoid_: Playlist (that's a saved Navidrome list), up next (that's the view, not
 A Navidrome playlist, synced with the library and read-only in the app. It plays like an album, in its own order, without its hidden songs.
 _Avoid_: Mix, queue
 
+**Mix**:
+Every visible song with one mood (Energetic, Chill) or in one genre family, built on the device and never saved. Home shows the moods and the biggest families, six at most; each opens a page that lists its songs newest first, with Play and Shuffle. Its songs change as the library, downloads, lyrics and filters do.
+_Avoid_: Playlist, radio
+
 **Repeat song**:
 A song menu switch on the playing song that replays it from the start, as a new run, each time it ends. Skipping or starting any song turns it off.
 _Avoid_: Loop, repeat one
