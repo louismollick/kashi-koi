@@ -62,8 +62,29 @@ test('Tiles show different albums when the mixes allow it', () => {
     ...many('b', 8, { genres: ['rock'], albumId: 'other' }),
   ];
   const [energetic, rock] = buildMixes(songs);
-  assert.equal(energetic!.coverSongId, 'a0');
-  assert.equal(rock!.coverSongId, 'b0');
+  assert.equal(energetic!.coverSongId, 'a7');
+  assert.equal(rock!.coverSongId, 'b7');
+});
+
+test('Mixes list songs newest first, and newly added songs keep the cover', () => {
+  const songs = many('a', 6, { genres: ['rock'] }).map((song, index) => ({
+    ...song,
+    albumId: song.id,
+    created: index,
+  }));
+  const [rock] = buildMixes(songs);
+  assert.deepEqual(rock!.songIds, ['a5', 'a4', 'a3', 'a2', 'a1', 'a0']);
+  assert.equal(rock!.coverSongId, 'a0');
+  const added = song('new', { genres: ['rock'], albumId: 'new', created: 100 });
+  assert.equal(buildMixes([...songs, added])[0]!.coverSongId, 'a0');
+});
+
+test('A mix page finds mixes past the six on Home', () => {
+  const songs = ['rock', 'metal', 'pop', 'shoegaze', 'jazz', 'emo', 'folk'].flatMap((genre, index) =>
+    many(genre, 12 - index, { genres: [genre] }),
+  );
+  assert.equal(buildMixes(songs).length, 6);
+  assert.equal(buildMixes(songs, Infinity).length, 7);
 });
 
 test('No mixes without tags', () => {
