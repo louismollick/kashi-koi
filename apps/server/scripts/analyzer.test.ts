@@ -324,6 +324,8 @@ fs.writeFileSync(args[args.indexOf('-o') + 1], JSON.stringify({ ...${JSON.string
     '-c',
     'model_reasoning_effort="low"',
     '-c',
+    'approval_policy="never"',
+    '-c',
     'forced_login_method="chatgpt"',
     '-c',
     'features.shell_tool=false',

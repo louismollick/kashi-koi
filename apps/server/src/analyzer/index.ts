@@ -206,6 +206,8 @@ export class CodexAnalyzer implements Analyzer, BreakdownAnalyzer {
       '-c',
       `model_reasoning_effort=${JSON.stringify(effort)}`,
       '-c',
+      'approval_policy="never"',
+      '-c',
       'forced_login_method="chatgpt"',
       '-c',
       'features.shell_tool=false',
