@@ -164,7 +164,8 @@ export class CodexAnalyzer implements Analyzer, BreakdownAnalyzer {
       await mkdir(cwd);
       await writeFile(schemaPath, JSON.stringify(schema));
 
-      const run = await runProcess(this.command, this.args(schemaPath, outPath, effort), cwd, prompt, timeoutMs);
+      const args = this.args(schemaPath, outPath, effort);
+      const run = await runProcess(this.command, args, cwd, prompt, timeoutMs, codexEnv());
       if (run.timedOut) throw new Error(`Codex timed out after ${timeoutMs / 1000}s`);
       if (run.code !== 0) throw codexFailure(run.stdout, run.stderr, `exit ${run.signal ?? run.code}`);
 
@@ -205,6 +206,8 @@ export class CodexAnalyzer implements Analyzer, BreakdownAnalyzer {
       '-c',
       `model_reasoning_effort=${JSON.stringify(effort)}`,
       '-c',
+      'forced_login_method="chatgpt"',
+      '-c',
       'features.shell_tool=false',
       '-c',
       'web_search="disabled"',
@@ -229,6 +232,21 @@ export function claudeFailure(result: Record<string, unknown> | undefined, stder
   if (result?.api_error_status === 429 || messages.some((text) => text !== prose && usageLimit.test(text)))
     return new UsageLimitError(message);
   return new Error(`Claude failed (${reason}): ${message}`);
+}
+
+/** Only what Codex needs to find its login and certificates: no admin token, Navidrome or Claude credentials. */
+function codexEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const keep = [
+    'PATH',
+    'HOME',
+    'CODEX_HOME',
+    'TMPDIR',
+    'LANG',
+    'SSL_CERT_FILE',
+    'SSL_CERT_DIR',
+    'CODEX_CA_CERTIFICATE',
+  ];
+  return Object.fromEntries(keep.flatMap((name) => (env[name] === undefined ? [] : [[name, env[name]]])));
 }
 
 /** Classify a failed Codex run from its JSONL events (`turn.failed`, `error`), falling back to stderr. */
@@ -285,9 +303,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 type Run = { code: number | null; signal: NodeJS.Signals | null; stdout: string; stderr: string; timedOut: boolean };
 
 /** Spawn without a shell, write the prompt to stdin and kill the process at the timeout. */
-function runProcess(command: string, args: string[], cwd: string, stdin: string, timeoutMs: number) {
+function runProcess(
+  command: string,
+  args: string[],
+  cwd: string,
+  stdin: string,
+  timeoutMs: number,
+  env: NodeJS.ProcessEnv = process.env,
+) {
   return new Promise<Run>((resolve, reject) => {
-    const child = spawn(command, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(command, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
     let timedOut = false;

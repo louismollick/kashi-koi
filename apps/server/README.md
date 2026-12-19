@@ -31,12 +31,12 @@ npm runs workspace scripts in `apps/server`, so the database lands in `apps/serv
 
 ## Docker
 
-`apps/server/compose.yaml` is the VPS example. Put the environment in `apps/server/.env`, start it, then log Codex in once. The login is saved in the data volume and survives image updates:
+`apps/server/compose.yaml` is the VPS example. Put the environment in `apps/server/.env`, log Codex in once, then start it. Logging in first keeps queued jobs from failing while there is no login. The login is saved in the data volume and survives image updates. Codex refuses to start if `CODEX_HOME` doesn't exist, and an existing volume doesn't get it from the image, hence the `mkdir`:
 
 ```sh
 cd apps/server
+docker compose run --rm server sh -c 'mkdir -p "$CODEX_HOME" && codex login --device-auth'
 docker compose up -d
-docker compose exec server sh -c 'mkdir -p "$CODEX_HOME" && codex login --device-auth'
 docker compose exec server codex login status
 ```
 

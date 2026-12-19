@@ -88,13 +88,19 @@ const args = process.argv.slice(2);
 const stdin = fs.readFileSync(0, 'utf8');
 const schema = JSON.parse(args[args.indexOf('--json-schema') + 1]);
 const answer = (value) => console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, structured_output: value }));
-fs.writeFileSync(${JSON.stringify(record)}, JSON.stringify({ args, stdin, cwd: process.cwd(), cwdEntries: fs.readdirSync('.') }));
+fs.writeFileSync(${JSON.stringify(record)}, JSON.stringify({ args, stdin, cwd: process.cwd(), cwdEntries: fs.readdirSync('.'), envKeys: Object.keys(process.env) }));
 ${body}
 `,
   );
   chmodSync(command, 0o755);
   const called = () =>
-    JSON.parse(readFileSync(record, 'utf8')) as { args: string[]; stdin: string; cwd: string; cwdEntries: string[] };
+    JSON.parse(readFileSync(record, 'utf8')) as {
+      args: string[];
+      stdin: string;
+      cwd: string;
+      cwdEntries: string[];
+      envKeys: string[];
+    };
   return { command, called };
 }
 
@@ -111,8 +117,9 @@ test('ClaudeAnalyzer runs claude -p with the prompt on stdin in an empty directo
     hasSchemaUri: false,
   });
 
-  const { args, stdin, cwd, cwdEntries } = called();
+  const { args, stdin, cwd, cwdEntries, envKeys } = called();
   assert.equal(stdin, buildPrompt(input));
+  assert.ok(envKeys.includes('PATH') && !envKeys.includes('KASHI_ADMIN_TOKEN'));
   assert.deepEqual(cwdEntries, []);
   assert.ok(!existsSync(cwd));
   const schema = args[args.indexOf('--json-schema') + 1];
@@ -257,13 +264,19 @@ function fakeCodex(t: TestContext, body: string) {
 const fs = require('node:fs');
 const args = process.argv.slice(2);
 const stdin = fs.readFileSync(0, 'utf8');
-fs.writeFileSync(${JSON.stringify(record)}, JSON.stringify({ args, stdin, cwd: process.cwd(), cwdEntries: fs.readdirSync('.') }));
+fs.writeFileSync(${JSON.stringify(record)}, JSON.stringify({ args, stdin, cwd: process.cwd(), cwdEntries: fs.readdirSync('.'), envKeys: Object.keys(process.env) }));
 ${body}
 `,
   );
   chmodSync(command, 0o755);
   const called = () =>
-    JSON.parse(readFileSync(record, 'utf8')) as { args: string[]; stdin: string; cwd: string; cwdEntries: string[] };
+    JSON.parse(readFileSync(record, 'utf8')) as {
+      args: string[];
+      stdin: string;
+      cwd: string;
+      cwdEntries: string[];
+      envKeys: string[];
+    };
   return { command, called };
 }
 
@@ -274,6 +287,8 @@ test('CodexAnalyzer runs codex exec with the prompt on stdin in an empty directo
 fs.writeFileSync(args[args.indexOf('-o') + 1], JSON.stringify({ ...${JSON.stringify(draft)}, schemaKeys: Object.keys(schema.properties) }));`,
   );
   const analyzer = new CodexAnalyzer({ command, model: 'test-model', effort: 'low' });
+  process.env.KASHI_ADMIN_TOKEN = 'secret';
+  t.after(() => delete process.env.KASHI_ADMIN_TOKEN);
   const output = await analyzer.analyze(input);
   assert.deepEqual(output, {
     ...draft,
@@ -308,6 +323,8 @@ fs.writeFileSync(args[args.indexOf('-o') + 1], JSON.stringify({ ...${JSON.string
     'test-model',
     '-c',
     'model_reasoning_effort="low"',
+    '-c',
+    'forced_login_method="chatgpt"',
     '-c',
     'features.shell_tool=false',
     '-c',
