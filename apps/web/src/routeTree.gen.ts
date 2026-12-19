@@ -20,9 +20,9 @@ import { Route as AppPlayerRouteImport } from './routes/_app/player'
 import { Route as AppReviewRouteImport } from './routes/_app/review'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppLibraryIndexRouteImport } from './routes/_app/library/index'
+import { Route as AppMixIdRouteImport } from './routes/_app/mix/$id'
 import { Route as AppLibraryAlbumIdRouteImport } from './routes/_app/library/album/$id'
 import { Route as AppLibraryArtistIdRouteImport } from './routes/_app/library/artist/$id'
-import { Route as AppLibraryMixIdRouteImport } from './routes/_app/library/mix/$id'
 import { Route as AppLibraryPlaylistIdRouteImport } from './routes/_app/library/playlist/$id'
 
 const AppRoute = AppRouteImport.update({
@@ -79,6 +79,11 @@ const AppLibraryIndexRoute = AppLibraryIndexRouteImport.update({
   path: '/library/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppMixIdRoute = AppMixIdRouteImport.update({
+  id: '/mix/$id',
+  path: '/mix/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppLibraryAlbumIdRoute = AppLibraryAlbumIdRouteImport.update({
   id: '/library/album/$id',
   path: '/library/album/$id',
@@ -87,11 +92,6 @@ const AppLibraryAlbumIdRoute = AppLibraryAlbumIdRouteImport.update({
 const AppLibraryArtistIdRoute = AppLibraryArtistIdRouteImport.update({
   id: '/library/artist/$id',
   path: '/library/artist/$id',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppLibraryMixIdRoute = AppLibraryMixIdRouteImport.update({
-  id: '/library/mix/$id',
-  path: '/library/mix/$id',
   getParentRoute: () => AppRoute,
 } as any)
 const AppLibraryPlaylistIdRoute = AppLibraryPlaylistIdRouteImport.update({
@@ -110,10 +110,10 @@ export interface FileRoutesByFullPath {
   '/player': typeof AppPlayerRoute
   '/review': typeof AppReviewRoute
   '/settings': typeof AppSettingsRoute
+  '/mix/$id': typeof AppMixIdRoute
   '/library/': typeof AppLibraryIndexRoute
   '/library/album/$id': typeof AppLibraryAlbumIdRoute
   '/library/artist/$id': typeof AppLibraryArtistIdRoute
-  '/library/mix/$id': typeof AppLibraryMixIdRoute
   '/library/playlist/$id': typeof AppLibraryPlaylistIdRoute
 }
 export interface FileRoutesByTo {
@@ -126,10 +126,10 @@ export interface FileRoutesByTo {
   '/review': typeof AppReviewRoute
   '/settings': typeof AppSettingsRoute
   '/': typeof AppIndexRoute
+  '/mix/$id': typeof AppMixIdRoute
   '/library': typeof AppLibraryIndexRoute
   '/library/album/$id': typeof AppLibraryAlbumIdRoute
   '/library/artist/$id': typeof AppLibraryArtistIdRoute
-  '/library/mix/$id': typeof AppLibraryMixIdRoute
   '/library/playlist/$id': typeof AppLibraryPlaylistIdRoute
 }
 export interface FileRoutesById {
@@ -144,10 +144,10 @@ export interface FileRoutesById {
   '/_app/review': typeof AppReviewRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/mix/$id': typeof AppMixIdRoute
   '/_app/library/': typeof AppLibraryIndexRoute
   '/_app/library/album/$id': typeof AppLibraryAlbumIdRoute
   '/_app/library/artist/$id': typeof AppLibraryArtistIdRoute
-  '/_app/library/mix/$id': typeof AppLibraryMixIdRoute
   '/_app/library/playlist/$id': typeof AppLibraryPlaylistIdRoute
 }
 export interface FileRouteTypes {
@@ -162,10 +162,10 @@ export interface FileRouteTypes {
     | '/player'
     | '/review'
     | '/settings'
+    | '/mix/$id'
     | '/library/'
     | '/library/album/$id'
     | '/library/artist/$id'
-    | '/library/mix/$id'
     | '/library/playlist/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -178,10 +178,10 @@ export interface FileRouteTypes {
     | '/review'
     | '/settings'
     | '/'
+    | '/mix/$id'
     | '/library'
     | '/library/album/$id'
     | '/library/artist/$id'
-    | '/library/mix/$id'
     | '/library/playlist/$id'
   id:
     | '__root__'
@@ -195,10 +195,10 @@ export interface FileRouteTypes {
     | '/_app/review'
     | '/_app/settings'
     | '/_app/'
+    | '/_app/mix/$id'
     | '/_app/library/'
     | '/_app/library/album/$id'
     | '/_app/library/artist/$id'
-    | '/_app/library/mix/$id'
     | '/_app/library/playlist/$id'
   fileRoutesById: FileRoutesById
 }
@@ -286,6 +286,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLibraryIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/mix/$id': {
+      id: '/_app/mix/$id'
+      path: '/mix/$id'
+      fullPath: '/mix/$id'
+      preLoaderRoute: typeof AppMixIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/library/album/$id': {
       id: '/_app/library/album/$id'
       path: '/library/album/$id'
@@ -298,13 +305,6 @@ declare module '@tanstack/react-router' {
       path: '/library/artist/$id'
       fullPath: '/library/artist/$id'
       preLoaderRoute: typeof AppLibraryArtistIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/library/mix/$id': {
-      id: '/_app/library/mix/$id'
-      path: '/library/mix/$id'
-      fullPath: '/library/mix/$id'
-      preLoaderRoute: typeof AppLibraryMixIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/library/playlist/$id': {
@@ -326,10 +326,10 @@ interface AppRouteChildren {
   AppReviewRoute: typeof AppReviewRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppMixIdRoute: typeof AppMixIdRoute
   AppLibraryIndexRoute: typeof AppLibraryIndexRoute
   AppLibraryAlbumIdRoute: typeof AppLibraryAlbumIdRoute
   AppLibraryArtistIdRoute: typeof AppLibraryArtistIdRoute
-  AppLibraryMixIdRoute: typeof AppLibraryMixIdRoute
   AppLibraryPlaylistIdRoute: typeof AppLibraryPlaylistIdRoute
 }
 
@@ -342,10 +342,10 @@ const AppRouteChildren: AppRouteChildren = {
   AppReviewRoute: AppReviewRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
+  AppMixIdRoute: AppMixIdRoute,
   AppLibraryIndexRoute: AppLibraryIndexRoute,
   AppLibraryAlbumIdRoute: AppLibraryAlbumIdRoute,
   AppLibraryArtistIdRoute: AppLibraryArtistIdRoute,
-  AppLibraryMixIdRoute: AppLibraryMixIdRoute,
   AppLibraryPlaylistIdRoute: AppLibraryPlaylistIdRoute,
 }
 

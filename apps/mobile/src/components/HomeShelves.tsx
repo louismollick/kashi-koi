@@ -69,7 +69,7 @@ function MixTile({ mix }: { mix: Mix }) {
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={`${mix.title} mix`}
-      onPress={() => router.push({ pathname: '/library/mix/[id]', params: { id: mix.id } })}
+      onPress={() => router.push({ pathname: '/mix/[id]', params: { id: mix.id } })}
       style={({ pressed }) => [styles.row, { flex: 1, minWidth: 0, height: 46, gap: 8, opacity: pressed ? 0.7 : 1 }]}
     >
       {first && <Cover song={getAlbum(first.albumId) ?? first} size={46} />}

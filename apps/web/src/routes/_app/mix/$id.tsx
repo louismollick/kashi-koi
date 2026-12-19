@@ -13,7 +13,7 @@ import { Label } from '@/components/ui';
 import { VirtualList } from '@/components/VirtualList';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 
-export const Route = createFileRoute('/_app/library/mix/$id')({ component: MixDetailScreen });
+export const Route = createFileRoute('/_app/mix/$id')({ component: MixDetailScreen });
 
 /** A Home mix: its cover, Play/Shuffle, and its songs newest first, so you can see what a mix holds before playing it. */
 function MixDetailScreen() {

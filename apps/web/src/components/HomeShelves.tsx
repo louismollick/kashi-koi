@@ -58,7 +58,7 @@ function MixTile({ mix }: { mix: Mix }) {
   const first = getSong(mix.coverSongId);
   return (
     <Link
-      to="/library/mix/$id"
+      to="/mix/$id"
       params={{ id: mix.id }}
       aria-label={`${mix.title} mix`}
       className="flex h-[46px] min-w-0 items-center gap-2 text-left transition-[filter] active:opacity-70 hover:brightness-125"
