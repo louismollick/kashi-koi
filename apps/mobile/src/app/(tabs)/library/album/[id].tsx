@@ -3,7 +3,7 @@ import { Pressable, FlatList, View, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { colors } from '@/constants/theme';
 import { getAlbum, getAlbumSongs, libraryStore } from '@kashi-koi/core/store/libraryStore';
-import { countedFilters, getVisibleSongs, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
+import { getVisibleSongs, hiddenSongCount, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
 import { appStore } from '@kashi-koi/core/store/appStore';
 import { Cover } from '@/components/Cover';
 import { DownloadButton } from '@/components/DownloadButton';
@@ -28,7 +28,7 @@ export default function AlbumDetailScreen() {
     return {
       tracks,
       queue: tracks.map((song) => song.id),
-      hiddenCount: allTracks.length - getVisibleSongs(allTracks, countedFilters(filters)).length,
+      hiddenCount: hiddenSongCount(allTracks, filters),
     };
   }, [album, songs, filters]);
   if (!album)

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { FlatList, View, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { getPlaylistSongs, libraryStore } from '@kashi-koi/core/store/libraryStore';
-import { countedFilters, getVisibleSongs, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
+import { getVisibleSongs, hiddenSongCount, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
 import { appStore } from '@kashi-koi/core/store/appStore';
 import { Cover } from '@/components/Cover';
 import { ScreenHeader } from '@/components/Header';
@@ -25,7 +25,7 @@ export default function PlaylistDetailScreen() {
     return {
       tracks,
       queue: tracks.map((song) => song.id),
-      hiddenCount: allTracks.length - getVisibleSongs(allTracks, countedFilters(filters)).length,
+      hiddenCount: hiddenSongCount(allTracks, filters),
       minutes: Math.round(tracks.reduce((total, song) => total + song.duration, 0) / 60),
     };
   }, [playlist, songs, filters]);

@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { getLibraryFilters, getVisibleSongs, hasJapaneseLyrics } from '../src/data/libraryVisibility';
+import { artistPage } from '../src/data/libraryBrowse';
+import {
+  getLibraryFilters,
+  getVisibleSongs,
+  hasJapaneseLyrics,
+  isPlaylistHidden,
+  type LibraryFilters,
+} from '../src/data/libraryVisibility';
+import { downloadStore } from '../src/downloads/store';
 import { isJapanese } from '../src/japanese/text';
 import { detectSongLanguage, type SongLanguage } from '../src/lyrics/language';
 import { withSentences } from '../src/lyrics/sentences';
@@ -64,6 +72,7 @@ const setCases = () =>
 
 beforeEach(() => {
   settingsStore.setState(settingsStore.getInitialState(), true);
+  downloadStore.setState(downloadStore.getInitialState(), true);
   setCases();
 });
 
@@ -153,4 +162,49 @@ test('translation updates leave the songs the visibility consumers subscribe to 
   // A scan result is what can change visibility, and it replaces the songs.
   libraryStore.getState().setLyricsResult(id, 'none');
   assert.notEqual(libraryStore.getState().songs, before.songs);
+});
+
+test("an artist's hidden count covers the songs on the artist's own albums, whoever each track credits", () => {
+  const unsynced = { ...songs[0]!, lyricsStatus: 'none' as const };
+  const page = artistPage(
+    'ar1',
+    { hideUnsynced: true, language: null },
+    {
+      songs: [
+        // A compilation by ar1 whose tracks credit other artists: listed on ar1's page, so counted there.
+        { ...unsynced, id: 'guest', artistId: 'ar2', albumId: 'compilation' },
+        { ...unsynced, id: 'guest2', artistId: 'ar3', albumId: 'compilation' },
+        { ...songs[0]!, id: 'own', artistId: 'ar1', albumId: 'compilation', lyricsStatus: 'synced' },
+        // ar1 guesting on ar2's album: listed on ar2's page, so not counted on ar1's.
+        { ...unsynced, id: 'feature', artistId: 'ar1', albumId: 'elsewhere' },
+      ],
+      albums: [
+        { id: 'compilation', title: 'Compilation', artist: '', artistId: 'ar1', songCount: 3 },
+        { id: 'elsewhere', title: 'Elsewhere', artist: '', artistId: 'ar2', songCount: 1 },
+      ],
+    },
+  );
+  assert.deepEqual(
+    page.albums.map((album) => album.id),
+    ['compilation'],
+  );
+  assert.equal(page.albumCounts.get('compilation'), 1);
+  assert.equal(page.hiddenCount, 2);
+});
+
+test('offline, a playlist hidden by a download that lost its synced lyrics counts as hidden', () => {
+  const done = { status: 'done' as const, createdAt: 1, updatedAt: 1 };
+  // s0 is downloaded, s1 isn't; a later lyrics rescan finds no synced lyrics for s0.
+  downloadStore.setState({ entries: { s0: done } });
+  libraryStore.getState().setLyricsResult('s0', 'none');
+  const filters: LibraryFilters = { hideUnsynced: true, language: 'ja', downloadedOnly: true };
+  const playlist = libraryStore.getState().songs.filter((song) => song.id === 's0' || song.id === 's1');
+  assert.equal(getVisibleSongs(playlist, filters).length, 0, 'the playlist drops out of the list');
+  assert.equal(isPlaylistHidden(playlist, filters), true, 'so the Show row counts it');
+  // Showing lyric-hidden songs brings it back, so the row has something to offer.
+  assert.equal(getVisibleSongs(playlist, { ...filters, hideUnsynced: false, language: null }).length, 1);
+  // A playlist with no downloads is hidden by offline mode, not by lyrics, so it doesn't count.
+  const notDownloaded = libraryStore.getState().songs.filter((song) => song.id === 's1');
+  assert.equal(isPlaylistHidden(notDownloaded, filters), false);
+  assert.equal(isPlaylistHidden([], filters), false);
 });

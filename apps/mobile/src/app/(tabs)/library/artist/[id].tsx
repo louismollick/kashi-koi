@@ -2,14 +2,8 @@ import { useMemo } from 'react';
 import { FlatList, View, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { getArtist, libraryStore } from '@kashi-koi/core/store/libraryStore';
-import {
-  countBy,
-  countedFilters,
-  getVisibleLibrary,
-  getVisibleSongs,
-  syncedIds,
-  useLibraryFilters,
-} from '@kashi-koi/core/data/libraryVisibility';
+import { syncedIds, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
+import { artistPage } from '@kashi-koi/core/data/libraryBrowse';
 import { appStore } from '@kashi-koi/core/store/appStore';
 import { AlbumTile } from '@/components/AlbumTile';
 import { HiddenSongsRow } from '@/components/HiddenSongsRow';
@@ -28,25 +22,15 @@ export default function ArtistDetailScreen() {
   const filters = useLibraryFilters();
   const artist = getArtist(id);
   // Visibility reads each song's lyrics, which only change with `songs`, so recompute only when the library or filters change.
-  const { artistAlbums, albumCounts, synced, hiddenCount } = useMemo(() => {
-    if (!artist)
-      return { artistAlbums: [], albumCounts: new Map<string, number>(), synced: syncedIds([]), hiddenCount: 0 };
-    const artistSongs = songs.filter((song) => song.artistId === artist.id);
-    const ownAlbums = albums.filter((album) => album.artistId === artist.id),
-      albumIds = new Set(ownAlbums.map((album) => album.id));
-    // Album songs can credit a different artist, so visibility follows the album, not the song's artist.
-    const visible = getVisibleLibrary(filters, {
-      songs: songs.filter((song) => albumIds.has(song.albumId)),
-      albums: ownAlbums,
-      artists: [artist],
-    });
-    return {
-      artistAlbums: visible.albums.sort((a, b) => (b.year ?? 0) - (a.year ?? 0)),
-      albumCounts: countBy(visible.songs, (song) => song.albumId),
-      synced: syncedIds(songs),
-      hiddenCount: artistSongs.length - getVisibleSongs(artistSongs, countedFilters(filters)).length,
-    };
-  }, [artist, songs, albums, filters]);
+  const {
+    albums: artistAlbums,
+    albumCounts,
+    synced,
+    hiddenCount,
+  } = useMemo(
+    () => ({ ...artistPage(id, filters, { songs, albums }), synced: syncedIds(songs) }),
+    [id, songs, albums, filters],
+  );
   if (!artist)
     return (
       <View style={styles.page}>

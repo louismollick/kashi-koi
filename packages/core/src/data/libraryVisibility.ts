@@ -73,6 +73,22 @@ export function getVisibleSongs(source: Song[], filters: LibraryFilters) {
   return source.filter((song) => !isHiddenSong(song, filters));
 }
 
+/** How many of `source` the lyric filters hide, for the "Show" row. In offline mode, missing downloads don't count. */
+export const hiddenSongCount = (source: Song[], filters: LibraryFilters) =>
+  source.length - getVisibleSongs(source, countedFilters(filters)).length;
+
+/**
+ * A playlist the lyric filters hide: none of its songs would show under them, and at least one available song is
+ * hidden by its lyrics (not by a missing download or by leaving the library), so showing lyric-hidden songs brings it
+ * back.
+ */
+export function isPlaylistHidden(source: Song[], filters: LibraryFilters) {
+  const counted = countedFilters(filters);
+  return (
+    hiddenSongCount(source, filters) > 0 && !getVisibleSongs(source, { ...counted, countHiddenOnly: false }).length
+  );
+}
+
 /** Albums need visible songs; artists need visible albums. */
 export function getVisibleLibrary(
   filters: LibraryFilters,
