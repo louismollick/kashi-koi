@@ -31,7 +31,7 @@ import { hydrateSettings, settingsStore } from '../src/store/settingsStore';
 import { libraryStore, hasTranslations } from '../src/store/libraryStore';
 import { readyReviewSentences } from '../src/lyrics/review';
 import { sessionStore } from '../src/navidrome/session';
-import { countedFilters, getVisibleLibrary, getVisibleSongs } from '../src/data/libraryVisibility';
+import { getVisibleLibrary, getVisibleSongs, hiddenSongCount } from '../src/data/libraryVisibility';
 import { scanLyrics, syncLibrary } from '../src/navidrome/sync';
 import { analyzeSong, prioritizeAnalyses, setAnalysisRuntime } from '../src/analysis/fetcher';
 import { setBreakdownRuntime } from '../src/analysis/breakdowns';
@@ -329,13 +329,13 @@ test('offline visibility, lyric hidden counts, album queue steps and review read
     visible.artists.map((artist) => artist.id),
     ['minami', 'deep-sea'],
   );
-  assert.equal(songs.length - getVisibleSongs(songs, countedFilters(filters)).length, 0);
+  assert.equal(hiddenSongCount(songs, filters), 0);
   const noLyrics = { ...songs.find((song) => song.id === 'tide')! };
   downloadStore.setState(({ entries }) => ({
     entries: { ...entries, tide: { ...entry('done'), fileName: 'tide.mp3' } },
   }));
-  assert.equal(getVisibleSongs([noLyrics], countedFilters(filters)).length, 0);
-  assert.equal(songs.length - getVisibleSongs(songs, countedFilters(filters)).length, 1);
+  assert.equal(hiddenSongCount([noLyrics], filters), 1);
+  assert.equal(hiddenSongCount(songs, filters), 1);
   const loaded: string[] = [],
     detach = setTransport({
       load: (song) => {

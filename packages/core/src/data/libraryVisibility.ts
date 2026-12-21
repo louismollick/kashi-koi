@@ -49,7 +49,7 @@ export function songLanguage(songId: string) {
  * Filters behind the "hidden" count: the active ones, or both (Japanese for the language) when showing everything so
  * the row can offer to hide again.
  */
-export const countedFilters = (filters: LibraryFilters): LibraryFilters => ({
+const countedFilters = (filters: LibraryFilters): LibraryFilters => ({
   ...filters,
   hideUnsynced: filters.hideUnsynced || filters.language === null,
   language: filters.language ?? (filters.hideUnsynced ? null : 'ja'),
@@ -85,7 +85,8 @@ export const hiddenSongCount = (source: Song[], filters: LibraryFilters) =>
 export function isPlaylistHidden(source: Song[], filters: LibraryFilters) {
   const counted = countedFilters(filters);
   return (
-    hiddenSongCount(source, filters) > 0 && !getVisibleSongs(source, { ...counted, countHiddenOnly: false }).length
+    getVisibleSongs(source, counted).length < source.length &&
+    !getVisibleSongs(source, { ...counted, countHiddenOnly: false }).length
   );
 }
 
