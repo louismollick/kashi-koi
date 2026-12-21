@@ -271,7 +271,7 @@ type AppState = {
   startArtist: (artistId: string, shuffle?: boolean) => void;
   startPlaylist: (playlistId: string, shuffle?: boolean) => void;
   /** Play songs as a shuffled queue, as a mix page's Shuffle does. `from` is recorded in `recents`, as in startSong. */
-  startShuffled: (songIds: string[], from?: RecentSource) => void;
+  startShuffled: (songIds: string[], from: RecentSource) => void;
   /** The song that replays when it ends instead of advancing; skipping or starting any song turns it off. */
   repeatSongId: string | null;
   setRepeatSong: (songId: string, enabled: boolean) => void;
