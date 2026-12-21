@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useHomeShelves } from '@kashi-koi/core/data/libraryBrowse';
+import { type BrowseSort, useHomeShelves } from '@kashi-koi/core/data/libraryBrowse';
 import type { Mix } from '@kashi-koi/core/data/mixes';
 import { appStore } from '@kashi-koi/core/store/appStore';
 import { getAlbum, getSong, libraryStore } from '@kashi-koi/core/store/libraryStore';
@@ -12,12 +12,15 @@ import { Percent, useSongFog } from './Fog';
 import { PixelSpinner } from './PixelSpinner';
 import { Label, Shelf } from './ui';
 
-/** "More ▶": opens the Library sorted the way the shelf is. U+FE0E keeps iOS from drawing the arrow as an emoji. */
-function More({ sort }: { sort: 'added' | 'played' }) {
+/**
+ * "More ▶": opens the Library list a shelf comes from (songs, or playlists for the mixes), sorted the way the shelf
+ * is. U+FE0E keeps iOS from drawing the arrow as an emoji.
+ */
+function More({ kind = 'songs', sort }: { kind?: 'songs' | 'playlists'; sort: BrowseSort }) {
   return (
     <Link
       to="/library"
-      search={{ kind: 'songs', sort, genre: '', q: '' }}
+      search={{ kind, sort, genre: '', q: '' }}
       className="block transition-[filter] hover:brightness-150"
     >
       <Label pixel className="text-[18px]" style={{ color: colors.dim }}>
@@ -131,7 +134,7 @@ export function HomeShelves({
       )}
       {shelves.mixes.length > 0 && (
         <>
-          <Shelf title="Mixes" />
+          <Shelf title="Mixes" more={<More kind="playlists" sort="recents" />} />
           <Grid columns={columns}>
             {shelves.mixes.map((mix) => (
               <MixTile key={mix.id} mix={mix} />

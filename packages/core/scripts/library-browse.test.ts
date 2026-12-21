@@ -29,6 +29,7 @@ const source: BrowseSource = {
   albums: [album('al1'), album('al2', 'ar2'), album('empty')],
   artists: [artist('ar1'), artist('ar2')],
   playlists: [{ playlist: playlist('p1', ['a', 'c']), songs: [songs[0]!, songs[2]!] }],
+  mixes: [],
 };
 const ids = (items: ReturnType<typeof browseLibrary>) => items.map((item) => `${item.kind}:${item.id}`);
 
@@ -113,7 +114,25 @@ test('Artists group by album artist, so a compilation lists under its album arti
     albums: [album('va', 'various')],
     artists: [artist('various')],
     playlists: [],
+    mixes: [],
   };
   const items = browseLibrary(compilation, { kind: 'artists', sort: 'name', genre: null, recents: {} });
   assert.deepEqual(items, [{ kind: 'artist', id: 'various', artist: artist('various'), count: 2, albums: 1 }]);
+});
+
+test('The Playlists list shows mixes beside playlists, sorted and filtered like them', () => {
+  const mix = { id: 'genre:Pop', title: 'Pop', songIds: ['b', 'c'], coverSongId: 'c' };
+  const withMix: BrowseSource = { ...source, mixes: [{ mix, songs: [songs[1]!, songs[2]!] }] };
+  const browse = (sort: 'recents' | 'played', genre: string | null, recents: Record<string, number> = {}) =>
+    ids(browseLibrary(withMix, { kind: 'playlists', sort, genre, recents }));
+  // Playing from a mix records `mix:<id>`, which puts it first under Recently played.
+  assert.deepEqual(browse('recents', null, { 'mix:genre:Pop': 100 }), ['mix:genre:Pop', 'playlist:p1']);
+  assert.deepEqual(browse('played', null), ['playlist:p1', 'mix:genre:Pop'], '14 plays against 10');
+  // A genre keeps a mix holding a song tagged with it and counts only those songs.
+  const anime = browseLibrary(withMix, { kind: 'playlists', sort: 'name', genre: 'Anime', recents: {} });
+  assert.deepEqual(anime, [
+    { kind: 'playlist', id: 'p1', playlist: source.playlists[0]!.playlist, count: 1 },
+    { kind: 'mix', id: 'genre:Pop', mix, count: 1 },
+  ]);
+  assert.deepEqual(browse('recents', 'J-Rock'), ['playlist:p1'], 'no J-Rock song in the mix');
 });

@@ -36,7 +36,7 @@ export default function MixDetailScreen() {
         data={tracks}
         keyExtractor={(song) => song.id}
         contentContainerStyle={styles.content}
-        renderItem={({ item }) => <SongRow song={item} queue={mix.songIds} />}
+        renderItem={({ item }) => <SongRow song={item} queue={mix.songIds} from={`mix:${mix.id}`} />}
         ListHeaderComponent={
           <View style={{ gap: 16 }}>
             <View style={{ alignItems: 'center' }}>
@@ -53,8 +53,8 @@ export default function MixDetailScreen() {
               disabled={!tracks.length}
               start={(shuffle) =>
                 shuffle
-                  ? appStore.getState().startShuffled(mix.songIds)
-                  : appStore.getState().startSong(mix.songIds[0]!, mix.songIds)
+                  ? appStore.getState().startShuffled(mix.songIds, `mix:${mix.id}`)
+                  : appStore.getState().startSong(mix.songIds[0]!, mix.songIds, undefined, `mix:${mix.id}`)
               }
             />
           </View>

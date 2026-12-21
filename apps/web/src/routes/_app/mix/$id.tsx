@@ -48,15 +48,15 @@ function MixDetailScreen() {
             disabled={!tracks.length}
             start={(shuffle) =>
               shuffle
-                ? appStore.getState().startShuffled(mix.songIds)
-                : appStore.getState().startSong(mix.songIds[0]!, mix.songIds)
+                ? appStore.getState().startShuffled(mix.songIds, `mix:${mix.id}`)
+                : appStore.getState().startSong(mix.songIds[0]!, mix.songIds, undefined, `mix:${mix.id}`)
             }
           />
         </DetailHeader>
         <VirtualList
           items={tracks}
           rowHeight={songRowHeight}
-          renderItem={(song) => <SongRow song={song} queue={mix.songIds} />}
+          renderItem={(song) => <SongRow song={song} queue={mix.songIds} from={`mix:${mix.id}`} />}
         />
       </div>
     </Screen>
