@@ -49,7 +49,7 @@ export function songLanguage(songId: string) {
  * Filters behind the "hidden" count: the active ones, or both (Japanese for the language) when showing everything so
  * the row can offer to hide again.
  */
-export const countedFilters = (filters: LibraryFilters): LibraryFilters => ({
+const countedFilters = (filters: LibraryFilters): LibraryFilters => ({
   ...filters,
   hideUnsynced: filters.hideUnsynced || filters.language === null,
   language: filters.language ?? (filters.hideUnsynced ? null : 'ja'),
@@ -71,6 +71,23 @@ export function isHiddenSong(song: Song, filters: LibraryFilters) {
 /** Use for browsing, Recently added and queue candidates in their existing order. */
 export function getVisibleSongs(source: Song[], filters: LibraryFilters) {
   return source.filter((song) => !isHiddenSong(song, filters));
+}
+
+/** How many of `source` the lyric filters hide, for the "Show" row. In offline mode, missing downloads don't count. */
+export const hiddenSongCount = (source: Song[], filters: LibraryFilters) =>
+  source.length - getVisibleSongs(source, countedFilters(filters)).length;
+
+/**
+ * A playlist the lyric filters hide: none of its songs would show under them, and at least one available song is
+ * hidden by its lyrics (not by a missing download or by leaving the library), so showing lyric-hidden songs brings it
+ * back.
+ */
+export function isPlaylistHidden(source: Song[], filters: LibraryFilters) {
+  const counted = countedFilters(filters);
+  return (
+    getVisibleSongs(source, counted).length < source.length &&
+    !getVisibleSongs(source, { ...counted, countHiddenOnly: false }).length
+  );
 }
 
 /** Albums need visible songs; artists need visible albums. */

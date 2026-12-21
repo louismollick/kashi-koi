@@ -1,4 +1,4 @@
-import { countedFilters, getVisibleSongs, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
+import { getVisibleSongs, hiddenSongCount, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
 import { appStore } from '@kashi-koi/core/store/appStore';
 import { getAlbum, getAlbumSongs, libraryStore } from '@kashi-koi/core/store/libraryStore';
 import { colors } from '@kashi-koi/design/tokens';
@@ -32,7 +32,7 @@ function AlbumDetailScreen() {
     return {
       tracks,
       queue: tracks.map((song) => song.id),
-      hiddenCount: allTracks.length - getVisibleSongs(allTracks, countedFilters(filters)).length,
+      hiddenCount: hiddenSongCount(allTracks, filters),
     };
   }, [album, songs, filters]);
   if (!album)

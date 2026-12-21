@@ -4,10 +4,13 @@ import { appStore, type RecentSource } from '../store/appStore';
 import { getPlaylistSongs, libraryStore } from '../store/libraryStore';
 import type { Album, Artist, LineFog, Playlist, Song, SongLyrics } from '../types/domain';
 import {
-  countedFilters,
+  countBy,
   getRecentlyAdded,
   getVisibleLibrary,
   getVisibleSongs,
+  hiddenSongCount,
+  isPlaylistHidden,
+  type LibraryFilters,
   useLibraryFilters,
 } from './libraryVisibility';
 import { buildMixes } from './mixes';
@@ -222,7 +225,6 @@ export function useLibraryBrowse({
       ? songs.filter((song) => `${song.title} ${song.artist} ${song.album}`.toLowerCase().includes(needle))
       : songs;
     const visible = getVisibleLibrary(filters, { songs: matching, albums, artists });
-    const counted = countedFilters(filters);
     // Playlists match by name; their songs go through the same filters.
     const named = playlists
       .filter((playlist) => playlist.name.toLowerCase().includes(needle))
@@ -235,9 +237,8 @@ export function useLibraryBrowse({
       source,
       genres: genreCounts(visible.songs),
       hidden: {
-        songs: matching.length - getVisibleSongs(matching, counted).length,
-        // Empty playlists, or ones whose songs all left the library, aren't hidden by a filter, so they don't count.
-        playlists: named.filter(({ all }) => all.length > 0 && !getVisibleSongs(all, counted).length).length,
+        songs: hiddenSongCount(matching, filters),
+        playlists: named.filter(({ all }) => isPlaylistHidden(all, filters)).length,
       },
     };
   }, [songs, albums, artists, playlists, filters, query]);
@@ -247,6 +248,23 @@ export function useLibraryBrowse({
   );
   // The Playlists list counts whole hidden playlists, since a playlist's name can match where its songs don't.
   return { items, genres, hidden: kind === 'playlists' ? hidden.playlists : hidden.songs };
+}
+
+/**
+ * An artist page: the artist's own albums (by album artist) that have visible songs, newest first, each album's
+ * visible song count, and how many of those albums' songs the lyric filters hide. Compilation tracks can credit
+ * another artist, so both the list and the hidden count follow the album, not the song's artist.
+ */
+export function artistPage(artistId: string, filters: LibraryFilters, source: { songs: Song[]; albums: Album[] }) {
+  const ownAlbums = source.albums.filter((album) => album.artistId === artistId),
+    albumIds = new Set(ownAlbums.map((album) => album.id));
+  const albumSongs = source.songs.filter((song) => albumIds.has(song.albumId));
+  const visible = getVisibleLibrary(filters, { songs: albumSongs, albums: ownAlbums, artists: [] });
+  return {
+    albums: visible.albums.sort((a, b) => (b.year ?? 0) - (a.year ?? 0)),
+    albumCounts: countBy(visible.songs, (song) => song.albumId),
+    hiddenCount: hiddenSongCount(albumSongs, filters),
+  };
 }
 
 /** One mix by id (`mood:chill`, `genre:Rock`) from the visible songs, or undefined once it no longer has enough. */
