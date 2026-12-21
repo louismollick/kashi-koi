@@ -270,8 +270,8 @@ type AppState = {
   startAlbum: (albumId: string, shuffle?: boolean) => void;
   startArtist: (artistId: string, shuffle?: boolean) => void;
   startPlaylist: (playlistId: string, shuffle?: boolean) => void;
-  /** Play songs as a shuffled queue, as a mix page's Shuffle does. */
-  startShuffled: (songIds: string[]) => void;
+  /** Play songs as a shuffled queue, as a mix page's Shuffle does. `from` is recorded in `recents`, as in startSong. */
+  startShuffled: (songIds: string[], from: RecentSource) => void;
   /** The song that replays when it ends instead of advancing; skipping or starting any song turns it off. */
   repeatSongId: string | null;
   setRepeatSong: (songId: string, enabled: boolean) => void;
@@ -304,8 +304,8 @@ type AppState = {
   jumpToClip: (index: number) => void;
 };
 
-/** What playback started from: `song:<id>`, `album:<id>`, `artist:<id>` or `playlist:<id>`. */
-export type RecentSource = `${'song' | 'album' | 'artist' | 'playlist'}:${string}`;
+/** What playback started from: `song:<id>`, `album:<id>`, `artist:<id>`, `playlist:<id>` or `mix:<id>`. */
+export type RecentSource = `${'song' | 'album' | 'artist' | 'playlist' | 'mix'}:${string}`;
 
 /** `recents` keeps the newest few hundred sources, so the saved blob stays small. */
 const RECENTS_KEPT = 300;
@@ -400,9 +400,9 @@ export const appStore = create<AppState>()(
       startArtist: (artistId, shuffle = false) => startList(getArtistSongs(artistId), shuffle, `artist:${artistId}`),
       startPlaylist: (playlistId, shuffle = false) =>
         startList(getPlaylistSongs(playlistId), shuffle, `playlist:${playlistId}`),
-      startShuffled: (songIds) => {
+      startShuffled: (songIds, from) => {
         const ids = shuffled([...songIds]);
-        if (ids.length) get().startSong(ids[0]!, ids);
+        if (ids.length) get().startSong(ids[0]!, ids, undefined, from);
       },
       // With nothing playing, both start the songs instead.
       playNext: (songIds) => {

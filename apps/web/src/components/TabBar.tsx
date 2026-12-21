@@ -43,7 +43,7 @@ export function DueBadge({ count, className }: { count: number; className?: stri
 /** Mini player and tabs for the phone layout; they stay mounted while browsing the three main screens. */
 export function TabBar() {
   const count = useDueCount();
-  // Mix pages open from Home, so Home stays lit on them, as on iOS.
+  // Home's mix pages (/mix/) keep Home lit; the Library's (/library/mix/) light Library on their own, as on iOS.
   const onMix = useLocation({ select: (location) => location.pathname.startsWith('/mix/') });
   return (
     <nav aria-label="Main" className="shrink-0 bg-bg pb-[max(calc(env(safe-area-inset-bottom)-4px),10px)]">

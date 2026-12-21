@@ -13,7 +13,7 @@ import {
   type LibraryFilters,
   useLibraryFilters,
 } from './libraryVisibility';
-import { buildMixes } from './mixes';
+import { buildMixes, type Mix } from './mixes';
 
 /** The Library's type buttons. `all` mixes every kind in one list. */
 export const browseKinds = ['all', 'albums', 'artists', 'songs', 'playlists'] as const;
@@ -46,12 +46,13 @@ function shuffleRank(seed: number, key: string) {
   return (hash ^ (hash >>> 16)) >>> 0;
 }
 
-/** One Library row. Albums, artists and playlists carry their visible song count. */
+/** One Library row. Albums, artists, playlists and mixes carry their visible song count. */
 export type BrowseItem =
   | { kind: 'song'; id: string; song: Song }
   | { kind: 'album'; id: string; album: Album; count: number }
   | { kind: 'artist'; id: string; artist: Artist; count: number; albums: number }
-  | { kind: 'playlist'; id: string; playlist: Playlist; count: number };
+  | { kind: 'playlist'; id: string; playlist: Playlist; count: number }
+  | { kind: 'mix'; id: string; mix: Mix; count: number };
 
 /** Songs, albums and artists already narrowed to what is visible (and matching the search). */
 export type BrowseSource = {
@@ -60,6 +61,8 @@ export type BrowseSource = {
   artists: Artist[];
   /** Playlists with their visible songs, in server order. */
   playlists: { playlist: Playlist; songs: Song[] }[];
+  /** Every Home mix with its songs; the Playlists list shows them beside the playlists. */
+  mixes: { mix: Mix; songs: Song[] }[];
 };
 
 /** Totals a group of songs needs for every sort: newest add, total plays, songs in the genre. */
@@ -80,7 +83,9 @@ const nameOf = (item: BrowseItem) =>
       ? item.album.title
       : item.kind === 'artist'
         ? item.artist.name
-        : item.playlist.name;
+        : item.kind === 'playlist'
+          ? item.playlist.name
+          : item.mix.title;
 const collator = new Intl.Collator('ja', { numeric: true, sensitivity: 'base' });
 
 /**
@@ -136,14 +141,21 @@ export function browseLibrary(
       items.push({ kind: 'artist', id: artist.id, artist, count: group.count, albums: group.albums.size });
       stats.set(`artist:${artist.id}`, group);
     }
-  if (kind === 'all' || kind === 'playlists')
-    for (const { playlist, songs: listed } of source.playlists) {
-      const group = emptyStats();
-      for (const song of listed) if (!genre || song.genres?.includes(genre)) add(group, song);
-      if (!group.count) continue;
-      items.push({ kind: 'playlist', id: playlist.id, playlist, count: group.count });
-      stats.set(`playlist:${playlist.id}`, group);
-    }
+  /** A playlist or mix counts its songs in the genre, and drops out without any. */
+  const addList = (listed: Song[], item: (count: number) => BrowseItem) => {
+    const group = emptyStats();
+    for (const song of listed) if (!genre || song.genres?.includes(genre)) add(group, song);
+    if (!group.count) return;
+    const made = item(group.count);
+    items.push(made);
+    stats.set(sourceKey(made), group);
+  };
+  if (kind === 'all' || kind === 'playlists') {
+    for (const { playlist, songs: listed } of source.playlists)
+      addList(listed, (count) => ({ kind: 'playlist', id: playlist.id, playlist, count }));
+    for (const { mix, songs: listed } of source.mixes)
+      addList(listed, (count) => ({ kind: 'mix', id: mix.id, mix, count }));
+  }
   const recency = (item: BrowseItem) =>
     Math.max(recents[sourceKey(item)] ?? 0, item.kind === 'song' ? (item.song.played ?? 0) : 0);
   const added = (item: BrowseItem) => stats.get(sourceKey(item))?.added ?? 0;
@@ -194,8 +206,9 @@ export function playedNotPerfect(
 }
 
 /**
- * Everything the Library screen lists: the rows for a search, type, sort and genre; the genres to pick from (across
- * the visible matches); and how many matching songs (or, on Playlists, playlists) the lyric filters hide.
+ * Everything the Library screen lists: the rows for a search, type, sort and genre (Playlists also lists every mix);
+ * the genres to pick from (across the visible matches); and how many matching songs (or, on Playlists, playlists) the
+ * lyric filters hide.
  */
 export function useLibraryBrowse({
   query,
@@ -217,6 +230,12 @@ export function useLibraryBrowse({
     playlists = libraryStore((state) => state.playlists);
   const recents = appStore((state) => state.recents);
   const filters = useLibraryFilters();
+  // Every mix, as on Home but uncapped, rebuilt with the library and filters rather than on each search keystroke.
+  const mixes = useMemo(() => {
+    const visible = getVisibleSongs(songs, filters),
+      byId = new Map(visible.map((song) => [song.id, song]));
+    return buildMixes(visible, Infinity).map((mix) => ({ mix, songs: mix.songIds.map((id) => byId.get(id)!) }));
+  }, [songs, filters]);
   // Visibility reads each song's lyrics, which only change with `songs`, so this recomputes with the library,
   // filters or search.
   const { source, genres, hidden } = useMemo(() => {
@@ -232,6 +251,8 @@ export function useLibraryBrowse({
     const source: BrowseSource = {
       ...visible,
       playlists: named.map(({ playlist, all }) => ({ playlist, songs: getVisibleSongs(all, filters) })),
+      // Mixes match the search by title, like playlists by name.
+      mixes: mixes.filter(({ mix }) => mix.title.toLowerCase().includes(needle)),
     };
     return {
       source,
@@ -241,7 +262,7 @@ export function useLibraryBrowse({
         playlists: named.filter(({ all }) => isPlaylistHidden(all, filters)).length,
       },
     };
-  }, [songs, albums, artists, playlists, filters, query]);
+  }, [songs, albums, artists, playlists, mixes, filters, query]);
   const items = useMemo(
     () => browseLibrary(source, { kind, sort, genre, recents, seed }),
     [source, kind, sort, genre, recents, seed],

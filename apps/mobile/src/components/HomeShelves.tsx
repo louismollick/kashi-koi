@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useHomeShelves } from '@kashi-koi/core/data/libraryBrowse';
+import { type BrowseSort, useHomeShelves } from '@kashi-koi/core/data/libraryBrowse';
 import type { Mix } from '@kashi-koi/core/data/mixes';
 import { appStore } from '@kashi-koi/core/store/appStore';
 import { getAlbum, getSong, libraryStore } from '@kashi-koi/core/store/libraryStore';
@@ -13,15 +13,18 @@ import { Percent, useSongFog } from './Fog';
 import { PixelSpinner } from './PixelSpinner';
 import { Label, Shelf, styles } from './ui';
 
-/** "More ▶": opens the Library sorted the way the shelf is. U+FE0E keeps iOS from drawing the arrow as an emoji. */
-function More({ sort }: { sort: 'added' | 'played' }) {
+/**
+ * "More ▶": opens the Library list a shelf comes from (songs, or playlists for the mixes), sorted the way the shelf
+ * is. U+FE0E keeps iOS from drawing the arrow as an emoji.
+ */
+function More({ kind = 'songs', sort }: { kind?: 'songs' | 'playlists'; sort: BrowseSort }) {
   const router = useRouter();
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel="More"
       hitSlop={10}
-      onPress={() => router.navigate({ pathname: '/library', params: { kind: 'songs', sort, at: String(Date.now()) } })}
+      onPress={() => router.navigate({ pathname: '/library', params: { kind, sort, at: String(Date.now()) } })}
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
       <Label pixel style={{ fontSize: 18, color: colors.dim }}>
@@ -130,7 +133,7 @@ export function HomeShelves() {
       )}
       {mixes.length > 0 && (
         <>
-          <Shelf title="Mixes" />
+          <Shelf title="Mixes" more={<More kind="playlists" sort="recents" />} />
           <Grid items={mixes} tile={(mix) => <MixTile key={mix.id} mix={mix} />} />
         </>
       )}
