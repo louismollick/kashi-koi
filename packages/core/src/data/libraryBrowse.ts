@@ -230,6 +230,12 @@ export function useLibraryBrowse({
     playlists = libraryStore((state) => state.playlists);
   const recents = appStore((state) => state.recents);
   const filters = useLibraryFilters();
+  // Every mix, as on Home but uncapped, rebuilt with the library and filters rather than on each search keystroke.
+  const mixes = useMemo(() => {
+    const visible = getVisibleSongs(songs, filters),
+      byId = new Map(visible.map((song) => [song.id, song]));
+    return buildMixes(visible, Infinity).map((mix) => ({ mix, songs: mix.songIds.map((id) => byId.get(id)!) }));
+  }, [songs, filters]);
   // Visibility reads each song's lyrics, which only change with `songs`, so this recomputes with the library,
   // filters or search.
   const { source, genres, hidden } = useMemo(() => {
@@ -242,15 +248,11 @@ export function useLibraryBrowse({
     const named = playlists
       .filter((playlist) => playlist.name.toLowerCase().includes(needle))
       .map((playlist) => ({ playlist, all: getPlaylistSongs(playlist.id) }));
-    // Mixes are built from every visible song, like Home's, and match the search by title like playlists.
-    const allVisible = needle ? getVisibleSongs(songs, filters) : visible.songs,
-      byId = new Map(allVisible.map((song) => [song.id, song]));
     const source: BrowseSource = {
       ...visible,
       playlists: named.map(({ playlist, all }) => ({ playlist, songs: getVisibleSongs(all, filters) })),
-      mixes: buildMixes(allVisible, Infinity)
-        .filter((mix) => mix.title.toLowerCase().includes(needle))
-        .map((mix) => ({ mix, songs: mix.songIds.map((id) => byId.get(id)!) })),
+      // Mixes match the search by title, like playlists by name.
+      mixes: mixes.filter(({ mix }) => mix.title.toLowerCase().includes(needle)),
     };
     return {
       source,
@@ -260,7 +262,7 @@ export function useLibraryBrowse({
         playlists: named.filter(({ all }) => isPlaylistHidden(all, filters)).length,
       },
     };
-  }, [songs, albums, artists, playlists, filters, query]);
+  }, [songs, albums, artists, playlists, mixes, filters, query]);
   const items = useMemo(
     () => browseLibrary(source, { kind, sort, genre, recents, seed }),
     [source, kind, sort, genre, recents, seed],

@@ -23,6 +23,7 @@ import { Route as AppLibraryIndexRouteImport } from './routes/_app/library/index
 import { Route as AppMixIdRouteImport } from './routes/_app/mix/$id'
 import { Route as AppLibraryAlbumIdRouteImport } from './routes/_app/library/album/$id'
 import { Route as AppLibraryArtistIdRouteImport } from './routes/_app/library/artist/$id'
+import { Route as AppLibraryMixIdRouteImport } from './routes/_app/library/mix/$id'
 import { Route as AppLibraryPlaylistIdRouteImport } from './routes/_app/library/playlist/$id'
 
 const AppRoute = AppRouteImport.update({
@@ -94,6 +95,11 @@ const AppLibraryArtistIdRoute = AppLibraryArtistIdRouteImport.update({
   path: '/library/artist/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppLibraryMixIdRoute = AppLibraryMixIdRouteImport.update({
+  id: '/library/mix/$id',
+  path: '/library/mix/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppLibraryPlaylistIdRoute = AppLibraryPlaylistIdRouteImport.update({
   id: '/library/playlist/$id',
   path: '/library/playlist/$id',
@@ -114,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/library/': typeof AppLibraryIndexRoute
   '/library/album/$id': typeof AppLibraryAlbumIdRoute
   '/library/artist/$id': typeof AppLibraryArtistIdRoute
+  '/library/mix/$id': typeof AppLibraryMixIdRoute
   '/library/playlist/$id': typeof AppLibraryPlaylistIdRoute
 }
 export interface FileRoutesByTo {
@@ -130,6 +137,7 @@ export interface FileRoutesByTo {
   '/library': typeof AppLibraryIndexRoute
   '/library/album/$id': typeof AppLibraryAlbumIdRoute
   '/library/artist/$id': typeof AppLibraryArtistIdRoute
+  '/library/mix/$id': typeof AppLibraryMixIdRoute
   '/library/playlist/$id': typeof AppLibraryPlaylistIdRoute
 }
 export interface FileRoutesById {
@@ -148,6 +156,7 @@ export interface FileRoutesById {
   '/_app/library/': typeof AppLibraryIndexRoute
   '/_app/library/album/$id': typeof AppLibraryAlbumIdRoute
   '/_app/library/artist/$id': typeof AppLibraryArtistIdRoute
+  '/_app/library/mix/$id': typeof AppLibraryMixIdRoute
   '/_app/library/playlist/$id': typeof AppLibraryPlaylistIdRoute
 }
 export interface FileRouteTypes {
@@ -166,6 +175,7 @@ export interface FileRouteTypes {
     | '/library/'
     | '/library/album/$id'
     | '/library/artist/$id'
+    | '/library/mix/$id'
     | '/library/playlist/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -182,6 +192,7 @@ export interface FileRouteTypes {
     | '/library'
     | '/library/album/$id'
     | '/library/artist/$id'
+    | '/library/mix/$id'
     | '/library/playlist/$id'
   id:
     | '__root__'
@@ -199,6 +210,7 @@ export interface FileRouteTypes {
     | '/_app/library/'
     | '/_app/library/album/$id'
     | '/_app/library/artist/$id'
+    | '/_app/library/mix/$id'
     | '/_app/library/playlist/$id'
   fileRoutesById: FileRoutesById
 }
@@ -307,6 +319,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLibraryArtistIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/library/mix/$id': {
+      id: '/_app/library/mix/$id'
+      path: '/library/mix/$id'
+      fullPath: '/library/mix/$id'
+      preLoaderRoute: typeof AppLibraryMixIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/library/playlist/$id': {
       id: '/_app/library/playlist/$id'
       path: '/library/playlist/$id'
@@ -330,6 +349,7 @@ interface AppRouteChildren {
   AppLibraryIndexRoute: typeof AppLibraryIndexRoute
   AppLibraryAlbumIdRoute: typeof AppLibraryAlbumIdRoute
   AppLibraryArtistIdRoute: typeof AppLibraryArtistIdRoute
+  AppLibraryMixIdRoute: typeof AppLibraryMixIdRoute
   AppLibraryPlaylistIdRoute: typeof AppLibraryPlaylistIdRoute
 }
 
@@ -346,6 +366,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppLibraryIndexRoute: AppLibraryIndexRoute,
   AppLibraryAlbumIdRoute: AppLibraryAlbumIdRoute,
   AppLibraryArtistIdRoute: AppLibraryArtistIdRoute,
+  AppLibraryMixIdRoute: AppLibraryMixIdRoute,
   AppLibraryPlaylistIdRoute: AppLibraryPlaylistIdRoute,
 }
 

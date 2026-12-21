@@ -58,7 +58,7 @@ export const BrowseRow = memo(function BrowseRow({
         ? ({ to: '/library/artist/$id', params: { id: item.id } } as const)
         : item.kind === 'playlist'
           ? ({ to: '/library/playlist/$id', params: { id: item.id } } as const)
-          : ({ to: '/mix/$id', params: { id: item.id } } as const);
+          : ({ to: '/library/mix/$id', params: { id: item.id } } as const);
   return (
     <Link
       {...link}

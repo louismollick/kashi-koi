@@ -125,8 +125,15 @@ test('The Playlists list shows mixes beside playlists, sorted and filtered like 
   const withMix: BrowseSource = { ...source, mixes: [{ mix, songs: [songs[1]!, songs[2]!] }] };
   const browse = (sort: 'recents' | 'played', genre: string | null, recents: Record<string, number> = {}) =>
     ids(browseLibrary(withMix, { kind: 'playlists', sort, genre, recents }));
-  // Playing from a mix records `mix:<id>`, which puts it first under Recently played.
-  assert.deepEqual(browse('recents', null, { 'mix:genre:Pop': 100 }), ['mix:genre:Pop', 'playlist:p1']);
+  // Playing from a mix records `mix:<id>`, which orders it under Recently played like a playlist.
+  assert.deepEqual(browse('recents', null, { 'mix:genre:Pop': 50, 'playlist:p1': 100 }), [
+    'playlist:p1',
+    'mix:genre:Pop',
+  ]);
+  assert.deepEqual(browse('recents', null, { 'mix:genre:Pop': 100, 'playlist:p1': 50 }), [
+    'mix:genre:Pop',
+    'playlist:p1',
+  ]);
   assert.deepEqual(browse('played', null), ['playlist:p1', 'mix:genre:Pop'], '14 plays against 10');
   // A genre keeps a mix holding a song tagged with it and counts only those songs.
   const anime = browseLibrary(withMix, { kind: 'playlists', sort: 'name', genre: 'Anime', recents: {} });
