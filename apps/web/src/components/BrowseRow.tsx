@@ -21,8 +21,7 @@ const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ?
 
 /**
  * One Library row: a song plays (queueing `queue`, the songs as listed); an album, artist, playlist or mix opens its
- * page.
- * In the mixed `All` list (`kinds`) the subtitle starts with what the row is; a mix always says so, to tell it
+ * page. In the mixed `All` list (`kinds`) the subtitle starts with what the row is; a mix always says so, to tell it
  * apart from the playlists beside it.
  */
 export const BrowseRow = memo(function BrowseRow({
