@@ -11,7 +11,9 @@ export default defineConfig({
   // The router plugin must run before the React plugin. It regenerates src/routeTree.gen.ts, which is committed so
   // `tsc` works without a build.
   plugins: [
-    tanstackRouter({ target: 'react', autoCodeSplitting: true }),
+    // Routes aren't split into files loaded on demand: an open page would then need files that an update landing
+    // meanwhile has replaced, and the router would reload mid-song to get them.
+    tanstackRouter({ target: 'react' }),
     react(),
     tailwindcss(),
     // Installable, with the app shell precached. The service worker only runs in production builds (`devOptions` is
