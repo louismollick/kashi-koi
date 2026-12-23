@@ -1,8 +1,9 @@
 import { libraryDb } from './libraryDb';
 import { cancelAnalyses, loadAnalysisToken } from '../analysis/fetcher';
 import { pauseTranslations, resumeTranslations } from '../japanese/translate';
+import { newestFirst } from '../data/libraryVisibility';
 import { pruneReview } from '../lyrics/review';
-import { carryLyrics, libraryStore, needsLyricsCheck } from '../store/libraryStore';
+import { carryLyrics, libraryStore, mostPlayedFirst, needsLyricsCheck } from '../store/libraryStore';
 import { appStore, dropRemovedSong, fetchLibraryAnalyses, resumePlayback } from '../store/appStore';
 import { settingsStore } from '../store/settingsStore';
 import { sessionStore } from './session';
@@ -62,6 +63,8 @@ export function setOfflineMode(offlineMode: boolean) {
       } else {
         void resumeTranslations();
         void fetchLibraryAnalyses();
+        // Home waits for the first scan, so one that going offline cut short has to pick up again.
+        if (settingsStore.getState().lastScanAt === null) void syncLibrary();
       }
     });
 }
@@ -190,10 +193,17 @@ export function syncLibrary(
   });
 }
 
+/** Lyrics requests in flight at once. */
+const SCAN_WORKERS = 16;
+/** How many songs a scan checks first from each of Home's and the Library's default orders. */
+const SCAN_FIRST = 60;
+
 /**
- * Four workers fetch lyrics; results are saved to SQLite in one transaction and then published to the store
- * twice a second. An interrupted scan loses at most one flush window, and those songs are rescanned next launch.
- * Errors stay retryable on the next sync.
+ * Check songs for synced lyrics in two rounds: first the newest, most played and last played songs, which fill Home's
+ * song shelves and the top of the Library, then everything else. Each round reaches the store in one update, so Home
+ * changes twice instead of all through the scan. Results are saved to the database twice a second, so an interrupted
+ * scan loses at most that window, and those songs are checked again next launch. Errors stay retryable on the next
+ * sync.
  */
 export async function scan(
   session: Session,
@@ -206,18 +216,22 @@ export async function scan(
   const targets = libraryStore
     .getState()
     .songs.filter((song) => all || needsLyricsCheck(song))
-    // Recently added first, so Home settles before the long tail.
-    .sort((a, b) => (b.created ?? 0) - (a.created ?? 0));
-  let cursor = 0,
-    completed = 0,
+    .sort(newestFirst);
+  const lastPlayedFirst = (a: Song, b: Song) => (b.played ?? 0) - (a.played ?? 0);
+  const first = new Set(
+    [newestFirst, mostPlayedFirst, lastPlayedFirst].flatMap((order) => [...targets].sort(order).slice(0, SCAN_FIRST)),
+  );
+  const rest = targets.filter((song) => !first.has(song));
+  let completed = 0,
     errors = 0,
     stopped = false;
   let failure: unknown,
     pending: LyricsResult[] = [],
+    saved: LyricsResult[] = [],
+    firstAnalyses: Promise<void> | undefined,
     flushing = Promise.resolve();
   // Saved results stay true after going offline or cancelling; only a new session must not receive them.
   const current = () => valid() || sessionStore.getState().session === session;
-  // Every lyrics change makes Library, Home and review remapping walk the whole library, so publish twice a second.
   const flush = () => {
     flushing = flushing.then(async () => {
       const state = libraryStore.getState();
@@ -231,7 +245,7 @@ export async function scan(
       try {
         if (batch.length && !stopped && current()) {
           await save(batch);
-          if (current()) libraryStore.getState().setLyricsResults(batch);
+          saved.push(...batch);
         }
       } catch (error) {
         if (!stopped) {
@@ -244,42 +258,54 @@ export async function scan(
     });
     return flushing;
   };
-  libraryStore.setState({ progress: { kind: 'scan', completed, total: targets.length } });
-  // A timer, so saved results still appear while every worker waits on a slow request.
-  const timer = setInterval(() => void flush(), 500);
-  await Promise.allSettled(
-    Array.from({ length: 4 }, async () => {
-      while (online() && !stopped) {
-        const song = targets[cursor++];
-        if (!song) break;
-        let status: LyricsStatus, lyrics: SongLyrics | undefined;
-        try {
-          const response = await request<{ lyricsList?: { structuredLyrics?: StructuredLyrics[] } }>(
-            session,
-            'getLyricsBySongId',
-            { id: song.id },
-          );
-          if (!response.lyricsList) throw new Error('Invalid lyrics response');
-          const entry = pickEntry(response.lyricsList.structuredLyrics ?? []);
-          lyrics = entry ? toSongLyrics(song.id, entry, song.duration * 1000) : undefined;
-          status = lyrics?.timeline.length ? 'synced' : 'none';
-        } catch {
-          status = 'error';
-          errors++;
-        }
-        if (!online() || stopped) break;
-        pending.push({ songId: song.id, status, lyrics });
-        completed++;
+  /** One worker's share of a round: take the next song until none are left. */
+  const check = async (songs: Iterator<Song>) => {
+    while (online() && !stopped) {
+      const { value: song, done } = songs.next();
+      if (done) break;
+      let status: LyricsStatus, lyrics: SongLyrics | undefined;
+      try {
+        const response = await request<{ lyricsList?: { structuredLyrics?: StructuredLyrics[] } }>(
+          session,
+          'getLyricsBySongId',
+          { id: song.id },
+        );
+        if (!response.lyricsList) throw new Error('Invalid lyrics response');
+        const entry = pickEntry(response.lyricsList.structuredLyrics ?? []);
+        lyrics = entry ? toSongLyrics(song.id, entry, song.duration * 1000) : undefined;
+        status = lyrics?.timeline.length ? 'synced' : 'none';
+      } catch {
+        status = 'error';
+        errors++;
       }
-    }),
-  );
-  clearInterval(timer);
-  await flush();
-  if (stopped) throw failure;
-  if (online()) {
-    settingsStore.setState({ lastScanAt: Date.now() });
+      if (!online() || stopped) break;
+      pending.push({ songId: song.id, status, lyrics });
+      completed++;
+    }
+  };
+  libraryStore.setState({ progress: { kind: 'scan', completed, total: targets.length } });
+  const timer = setInterval(() => void flush(), 500);
+  for (const round of rest.length ? [[...first], rest] : [[...first]]) {
+    const songs = round.values();
+    await Promise.allSettled(Array.from({ length: SCAN_WORKERS }, () => check(songs)));
+    await flush();
+    if (saved.length && current()) libraryStore.getState().setLyricsResults(saved);
+    saved = [];
+    if (!online() || stopped) break;
+    // After the first round too, so the most played songs can show up in Home's "Played a lot" shelf.
     void resumeTranslations();
-    void fetchLibraryAnalyses();
+    const analyses = fetchLibraryAnalyses();
+    firstAnalyses ??= analyses;
+  }
+  clearInterval(timer);
+  if (stopped) throw failure;
+  // A small library is checked before that shelf has its translations, so a first load gives them a moment.
+  if (settingsStore.getState().lastScanAt === null)
+    await Promise.race([firstAnalyses, new Promise((resolve) => setTimeout(resolve, 2000))]);
+  if (online()) {
+    // With no song checked yet, every request failed: a first load stays unfinished and Home offers to try again.
+    if (!errors || !libraryStore.getState().songs.every(needsLyricsCheck))
+      settingsStore.setState({ lastScanAt: Date.now() });
     if (errors) libraryStore.setState({ error: `${errors} songs could not be checked. Rescan lyrics to retry.` });
   }
 }

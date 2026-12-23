@@ -61,7 +61,7 @@ The language a song is sung in, guessed on the device from the scripts in its sy
 _Avoid_: Locale, lang
 
 **Lyrics scan**:
-A pass over the whole library that checks each song for synced lyrics, translates them on iOS, and caches the result on the device, so hidden songs can be known without asking the server each time.
+A pass over the whole library that checks each song for synced lyrics, translates them on iOS, and caches the result on the device, so hidden songs can be known without asking the server each time. It checks the newest, most played and last played songs first, then the rest, and the screens take in each of those two parts at once.
 _Avoid_: Sync, index
 
 **Library sync**:

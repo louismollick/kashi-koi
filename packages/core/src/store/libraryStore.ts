@@ -20,6 +20,10 @@ export type LyricsResult = { songId: string; status: LyricsStatus; lyrics?: Lyri
 /** A song the next lyrics check covers: never checked, or its last check failed. */
 export const needsLyricsCheck = (song: Song) => song.lyricsStatus === 'unchecked' || song.lyricsStatus === 'error';
 
+/** Most played first, then last played: the order of Home's "Played a lot" shelf and of the work that fills it. */
+export const mostPlayedFirst = (a: Song, b: Song) =>
+  (b.playCount ?? 0) - (a.playCount ?? 0) || (b.played ?? 0) - (a.played ?? 0);
+
 export type Progress = { kind: 'sync' | 'scan'; completed: number; total: number };
 const empty: Library = { songs: [], albums: [], artists: [], lyrics: {} };
 /** Shared by every song without lyrics (and by no song at all), so reads never rebuild it. */
@@ -49,8 +53,10 @@ export const libraryStore = create<
     translationError: string | null;
     applyTranslationsToSong: (songId: string, translations?: Translations) => void;
     setLibrary: (library: LibraryInput) => void;
+    /** Set one song's lyrics, deriving their sentences again in case they were edited. */
     setLyricsResult: (songId: string, status: LyricsStatus, lyrics?: LyricsInput) => void;
-    /** Publish many scan results in one update, so subscribers walk the library once per batch. Applies them as given. */
+    /** Publish many scan results in one update, so subscribers walk the library once per batch. Applies them as given:
+     * a scan has already derived their sentences, and deriving a whole library's again would freeze a phone. */
     setLyricsResults: (results: LyricsResult[]) => void;
     markPlayed: (songId: string, at?: number) => void;
   }
@@ -101,7 +107,8 @@ export const libraryStore = create<
       ),
     });
   },
-  setLyricsResult: (songId, status, lyrics) => get().setLyricsResults([{ songId, status, lyrics }]),
+  setLyricsResult: (songId, status, lyrics) =>
+    get().setLyricsResults([{ songId, status, lyrics: lyrics && withSentences(lyrics) }]),
   setLyricsResults: (results) => {
     const state = get(),
       bySong = { ...state.bySong },
@@ -112,7 +119,7 @@ export const libraryStore = create<
       if (!song) continue;
       bySong[songId] = { ...song, lyricsStatus: status };
       if (status === 'none') delete lyrics[songId];
-      else if (input) lyrics[songId] = applySongTranslations(input, state.translations, state.analyses, true);
+      else if (input) lyrics[songId] = applySongTranslations(input, state.translations, state.analyses);
       changed = true;
     }
     if (changed) set({ songs: state.songs.map((song) => bySong[song.id] ?? song), bySong, lyrics });
@@ -170,7 +177,6 @@ function applySongTranslations(
   song: LyricsInput,
   translations: Translations,
   analyses: Record<string, SongAnalysis>,
-  force = false,
 ): SongLyrics {
   const lines = song.lines.map((line) => {
     const cached = translations[getLineText(line)];
@@ -179,7 +185,6 @@ function applySongTranslations(
       : line;
   });
   if (
-    !force &&
     song.fingerprint &&
     song.sentences &&
     song.sentenceTimeline &&

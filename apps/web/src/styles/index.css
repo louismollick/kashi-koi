@@ -79,6 +79,16 @@
   }
 }
 
+/* What replaces blank tiles after the first load, in six steps like the pixel art. */
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+}
+.reveal {
+  animation: reveal 0.3s steps(6);
+}
+
 /* PixelSpinner: a block is lit for a third of the cycle, then dim. */
 @keyframes pixel-block {
   0%,
@@ -124,6 +134,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .reveal {
+    animation: none;
+  }
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation: none;

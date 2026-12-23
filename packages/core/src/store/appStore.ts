@@ -26,6 +26,7 @@ import {
   reviewClip,
   hasTranslations,
   libraryStore,
+  mostPlayedFirst,
 } from './libraryStore';
 import { getAnswers } from '../lyrics/choices';
 import { getLibraryFilters, getVisibleSongs, isHiddenSong } from '../data/libraryVisibility';
@@ -1057,7 +1058,7 @@ appStore.subscribe((state, previous) => {
   }
 });
 
-/** Fetch the whole library's analyses, with the current song and queue first. */
+/** Fetch the whole library's analyses: the current song and queue first, then the most played. */
 export function fetchLibraryAnalyses() {
   const state = appStore.getState();
   return prioritizeAnalyses(
@@ -1065,7 +1066,7 @@ export function fetchLibraryAnalyses() {
       state.songId,
       ...getUpNext(state).queue,
       ...state.autoplay,
-      ...libraryStore.getState().songs.map((song) => song.id),
+      ...[...libraryStore.getState().songs].sort(mostPlayedFirst).map((song) => song.id),
     ].filter((id): id is string => !!id),
   );
 }

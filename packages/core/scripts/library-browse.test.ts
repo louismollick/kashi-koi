@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   browseLibrary,
+  checkedRun,
   emptyBrowse,
   genreCounts,
   playedNotPerfect,
@@ -112,6 +113,26 @@ test('Played a lot, not perfect skips unplayed, unquizzable and fully cleared so
     ['a', 'b'],
   );
   assert.deepEqual(playedNotPerfect([song('x', { playCount: 3 })], {}, {}, 5), [], 'no lyrics, no quiz');
+  // a is played more than b, so in order b waits until a's translations arrive.
+  const untranslated = lyrics('a');
+  for (const line of untranslated.lines) delete line.translation;
+  const pending = { ...all, a: withSentences(untranslated) };
+  assert.deepEqual(
+    playedNotPerfect(songs, pending, fog, 5).map((song) => song.id),
+    ['b'],
+  );
+  assert.deepEqual(playedNotPerfect(songs, pending, fog, 5, true), []);
+});
+
+test('A first load only trusts songs that nothing still unchecked could push out', () => {
+  const order = (a: Song, b: Song) => (b.created ?? 0) - (a.created ?? 0);
+  const newest = song('newest', { created: 9 }),
+    middle = song('middle', { created: 5 }),
+    oldest = song('oldest', { created: 1 });
+  assert.deepEqual(checkedRun([oldest, newest, middle], order), [newest, middle, oldest]);
+  // The oldest is checked and visible, but the middle one may still turn out to go ahead of it.
+  const unchecked = { ...middle, lyricsStatus: 'unchecked' as const };
+  assert.deepEqual(checkedRun([oldest, newest, unchecked], order), [newest]);
 });
 
 test('Artists group by album artist, so a compilation lists under its album artist', () => {

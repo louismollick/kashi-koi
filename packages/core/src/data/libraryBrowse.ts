@@ -1,19 +1,23 @@
 import { useMemo } from 'react';
-import { lyricsFog } from '../lyrics/fog';
+import { useShallow } from 'zustand/react/shallow';
+import { lyricsFog, quizSentences } from '../lyrics/fog';
 import { type LibraryLanguage, songLanguageLabels } from '../lyrics/language';
 import { appStore, type RecentSource } from '../store/appStore';
-import { getPlaylistSongs, libraryStore, needsLyricsCheck } from '../store/libraryStore';
+import { getPlaylistSongs, libraryStore, mostPlayedFirst, needsLyricsCheck } from '../store/libraryStore';
+import { settingsStore } from '../store/settingsStore';
 import type { Album, Artist, LineFog, Playlist, Song, SongLyrics } from '../types/domain';
 import {
   countBy,
   getRecentlyAdded,
   getVisibleLibrary,
   getVisibleSongs,
+  isHiddenSong,
   isSongAvailable,
   type LibraryFilters,
+  newestFirst,
   useLibraryFilters,
 } from './libraryVisibility';
-import { buildMixes, type Mix } from './mixes';
+import { buildMixes, MAX_MIXES, type Mix } from './mixes';
 
 /** The Library's type buttons. `all` mixes every kind in one list. */
 export const browseKinds = ['all', 'albums', 'artists', 'songs', 'playlists'] as const;
@@ -184,21 +188,22 @@ export function genreCounts(songs: Song[]): [genre: string, songs: number][] {
 /**
  * Home's "Played a lot, not perfect": songs you have played that the quiz can ask about and that aren't fully
  * cleared, most played first. Songs without a quiz (no translated sentences) can never clear, so they're left out.
+ * With `inOrder` the list ends at a song whose translations haven't arrived, so no later song takes its place.
  */
 export function playedNotPerfect(
   songs: Song[],
   lyrics: Record<string, SongLyrics | undefined>,
   fog: Record<string, LineFog>,
   limit: number,
+  inOrder = false,
 ) {
   const picked: Song[] = [];
-  const played = songs
-    .filter((song) => (song.playCount ?? 0) > 0)
-    .sort((a, b) => (b.playCount ?? 0) - (a.playCount ?? 0) || (b.played ?? 0) - (a.played ?? 0));
+  const played = songs.filter((song) => (song.playCount ?? 0) > 0).sort(mostPlayedFirst);
   for (const song of played) {
     if (picked.length >= limit) break;
     const songLyrics = lyrics[song.id];
     if (!songLyrics) continue;
+    if (inOrder && songLyrics.sentences.length && !quizSentences(songLyrics).length) break;
     // Tiles, not the rounded percent: one fogged line in a long song can still round to 100%.
     if (lyricsFog(songLyrics, fog).tiles.some((tile) => tile !== 'clear')) picked.push(song);
   }
@@ -236,6 +241,16 @@ export function emptyBrowse({
 }
 
 /**
+ * Whether the first ever library load is still running: it sets `lastScanAt` when its lyrics check finishes. One that
+ * failed or was cut short by Offline mode isn't loading, so the screens show what it got.
+ */
+export function useFirstLoad() {
+  const unfinished = settingsStore((state) => state.lastScanAt === null && !state.offlineMode);
+  const failed = libraryStore((state) => !!state.error);
+  return unfinished && !failed;
+}
+
+/**
  * Everything the Library screen lists: the rows for a search, type, sort and genre (Playlists also lists every mix);
  * the genres to pick from (across the visible matches); and what to show when there are no rows. `loading` means the
  * first sync or a lyrics check could still fill an empty list.
@@ -260,12 +275,16 @@ export function useLibraryBrowse({
     playlists = libraryStore((state) => state.playlists);
   const recents = appStore((state) => state.recents);
   const filters = useLibraryFilters();
+  // All songs needs no lyrics check.
+  const settling = useFirstLoad() && (!songs.length || filters.language !== null);
   // Every mix, as on Home but uncapped, rebuilt with the library and filters rather than on each search keystroke.
+  // Like Home's, they wait out the first load.
   const mixes = useMemo(() => {
+    if (settling) return [];
     const visible = getVisibleSongs(songs, filters),
       byId = new Map(visible.map((song) => [song.id, song]));
     return buildMixes(visible, Infinity).map((mix) => ({ mix, songs: mix.songIds.map((id) => byId.get(id)!) }));
-  }, [songs, filters]);
+  }, [songs, filters, settling]);
   // Visibility reads each song's lyrics, which only change with `songs`, so this recomputes with the library,
   // filters or search.
   const { source, genres } = useMemo(() => {
@@ -296,7 +315,7 @@ export function useLibraryBrowse({
   return {
     items,
     genres,
-    loading: busy && (!songs.length || unchecked),
+    loading: settling || (busy && (!songs.length || unchecked)),
     // With no songs at all (or no downloads in Offline mode), the language isn't why the list is empty.
     empty: emptyBrowse({
       query: query.trim(),
@@ -332,16 +351,77 @@ export function useMix(id: string) {
   );
 }
 
-/** Home's shelves: the newest visible songs, the mood and genre mixes, and the most played songs not yet perfect. */
+/** Songs in order, up to the first whose lyrics aren't checked yet: none still to come can go ahead of these. */
+export function checkedRun(songs: Song[], order: (a: Song, b: Song) => number) {
+  const sorted = [...songs].sort(order),
+    end = sorted.findIndex(needsLyricsCheck);
+  return end < 0 ? sorted : sorted.slice(0, end);
+}
+
+/** One Home shelf. While `waiting` it draws `slots` blank tiles, or isn't drawn at all if it has none. */
+export type HomeShelf<T> = { items: T[]; slots: number; waiting: boolean };
+
+/**
+ * Home's shelves: the newest visible songs, the mood and genre mixes, and the most played songs not yet perfect. During
+ * the first load each waits until it can show its final tiles at once: a song shelf until it is full of songs no later
+ * one can push out, the mixes until every song's lyrics are checked, since each check can change their counts and
+ * covers. A shelf whose tags or plays the library doesn't have keeps no place.
+ */
 export function useHomeShelves({ added, played }: { added: number; played: number }) {
-  const songs = libraryStore((state) => state.songs),
-    lyrics = libraryStore((state) => state.lyrics);
+  const songs = libraryStore((state) => state.songs);
   const fog = appStore((state) => state.fog);
   const filters = useLibraryFilters();
   const visible = useMemo(() => getVisibleSongs(songs, filters), [songs, filters]);
+  const firstLoad = useFirstLoad();
+  // All songs needs no lyrics check, so all but the quizzable songs are final as soon as the library is in.
+  const settling = firstLoad && (!songs.length || filters.language !== null);
+  const recentlyAdded = useMemo(
+    () => getRecentlyAdded(filters, added, settling ? checkedRun(songs, newestFirst) : visible),
+    [filters, added, settling, songs, visible],
+  );
+  const playable = useMemo(
+    () => (firstLoad ? getVisibleSongs(checkedRun(songs, mostPlayedFirst), filters) : visible),
+    [firstLoad, songs, filters, visible],
+  );
+  const mixes = useMemo(() => buildMixes(visible), [visible]);
+  // Shallow: translations and analyses replace `lyrics` song by song, mostly without changing these picks.
+  const notPerfect = libraryStore(
+    useShallow((state) => playedNotPerfect(playable, state.lyrics, fog, played, firstLoad)),
+  );
+  // Every song's tags and plays arrive before any lyrics, and bound what the language can leave.
+  const most = useMemo(
+    () =>
+      songs.length
+        ? { mixes: buildMixes(songs).length, played: songs.filter((song) => song.playCount).length }
+        : { mixes: MAX_MIXES, played },
+    [songs, played],
+  );
   return {
-    recentlyAdded: useMemo(() => getRecentlyAdded(filters, added, visible), [filters, added, visible]),
-    mixes: useMemo(() => buildMixes(visible), [visible]),
-    playedNotPerfect: useMemo(() => playedNotPerfect(visible, lyrics, fog, played), [visible, lyrics, fog, played]),
-  };
+    recentlyAdded: { items: recentlyAdded, slots: added, waiting: settling && recentlyAdded.length < added },
+    mixes: { items: mixes, slots: most.mixes, waiting: settling },
+    playedNotPerfect: {
+      items: notPerfect,
+      slots: Math.min(played, most.played),
+      waiting: firstLoad && notPerfect.length < played,
+    },
+  } satisfies Record<string, HomeShelf<Song> | HomeShelf<Mix>>;
+}
+
+/** `error`: the library didn't load. `empty`: the filters leave nothing, which `clear` says a wider language fixes. */
+export type HomeNotice = { kind: 'error'; text: string } | { kind: 'empty'; text: string; clear: boolean };
+
+/** What stands in for Home when no song is visible and none is on its way. Empty reads as in the Library. */
+export function useHomeNotice(): HomeNotice | null {
+  const songs = libraryStore((state) => state.songs),
+    error = libraryStore((state) => state.error);
+  const unfinished = settingsStore((state) => state.lastScanAt === null);
+  const filters = useLibraryFilters(),
+    firstLoad = useFirstLoad();
+  const nothing = useMemo(() => songs.every((song) => isHiddenSong(song, filters)), [songs, filters]);
+  if (!nothing || firstLoad) return null;
+  // Once a first load finished, an error is about single songs, and the filters are why nothing shows.
+  if (error && (unfinished || !songs.length)) return { kind: 'error', text: error };
+  const language = songs.some((song) => isSongAvailable(song.id)) ? filters.language : null;
+  const { text, clear } = emptyBrowse({ query: '', kind: 'all', genre: null, language });
+  return { kind: 'empty', text, clear: !!clear };
 }

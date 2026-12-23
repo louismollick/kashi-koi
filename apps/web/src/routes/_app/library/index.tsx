@@ -5,6 +5,7 @@ import {
   browseSortLabels,
   browseSorts,
   newShuffleSeed,
+  useHomeNotice,
   useLibraryBrowse,
 } from '@kashi-koi/core/data/libraryBrowse';
 import { languageOptions } from '@kashi-koi/core/lyrics/language';
@@ -12,13 +13,14 @@ import { libraryStore } from '@kashi-koi/core/store/libraryStore';
 import { settingsStore } from '@kashi-koi/core/store/settingsStore';
 import { colors } from '@kashi-koi/design/tokens';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { z } from 'zod';
+import { Blank } from '@/components/Blank';
 import { BrowseRow, browseRowHeight } from '@/components/BrowseRow';
 import { HomeShelves } from '@/components/HomeShelves';
 import { Icon } from '@/components/Icon';
+import { Notice } from '@/components/Notice';
 import { PixelFrame } from '@/components/PixelFrame';
-import { PixelSpinner } from '@/components/PixelSpinner';
 import { Screen } from '@/components/Screen';
 import { Dropdown, IconButton, Label, PixelButton } from '@/components/ui';
 import { VirtualList } from '@/components/VirtualList';
@@ -72,7 +74,7 @@ function SearchField({ value, onChange }: { value: string; onChange: (value: str
 /**
  * Everything in the library in one list: type buttons (All mixes albums, artists, songs and playlists), a sort, a
  * genre and a language dropdown, then virtualized rows. On the desktop it is also the home, so Home's two shelves head
- * it until a search starts.
+ * it until a search starts, and a library that didn't load shows only why.
  */
 function LibraryScreen() {
   const { kind, sort, seed, genre, q: query } = Route.useSearch();
@@ -80,6 +82,10 @@ function LibraryScreen() {
   const desktop = useIsDesktop();
   const error = libraryStore((state) => state.error);
   const { items, genres, loading, empty } = useLibraryBrowse({ query, kind, sort, seed, genre: genre || null });
+  const notice = useHomeNotice(),
+    failed = notice?.kind === 'error';
+  // Rows that replace blank ones fade in.
+  const [waited] = useState(loading);
   const language = settingsStore((state) => state.libraryLanguage);
   // Playing a song queues the songs as listed.
   const queue = useMemo(() => items.flatMap((item) => (item.kind === 'song' ? [item.id] : [])), [items]);
@@ -122,10 +128,13 @@ function LibraryScreen() {
     />
   );
   const emptyList = loading ? (
-    <span className="flex items-center gap-[10px] py-4">
-      <PixelSpinner color={colors.lavender} />
-      <Label muted>Loading your library</Label>
-    </span>
+    <div role="progressbar" aria-label="Loading your library">
+      {[...Array(12).keys()].map((index) => (
+        <div key={index} className="flex flex-col justify-center" style={{ height: browseRowHeight }}>
+          <Blank index={index} cover={40} />
+        </div>
+      ))}
+    </div>
   ) : (
     <span className="flex flex-col items-start gap-[10px] py-4">
       <Label style={{ color: colors.dim }}>{empty.text}</Label>
@@ -148,12 +157,13 @@ function LibraryScreen() {
           <SearchField value={query} onChange={(q) => setSearch({ q })} />
         </div>
       )}
-      {desktop && !query && (
+      {desktop && !query && !failed && (
         <div className="px-[14px]">
-          <HomeShelves added={6} played={3} columns={3} showProgress={false} />
+          <HomeShelves added={6} played={3} columns={3} />
         </div>
       )}
       <div
+        hidden={desktop && failed}
         className={
           desktop
             ? 'mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-2 border-t-2 border-line px-[14px] pt-3 pb-2'
@@ -197,19 +207,23 @@ function LibraryScreen() {
         </div>
       )}
       <div className="px-[14px] pt-1 pb-4">
-        {error && (
+        {error && !failed && (
           <Label className="block py-2 text-sm" style={{ color: colors.red }}>
             {error}
           </Label>
         )}
-        {items.length === 0 ? (
+        {failed ? (
+          <Notice notice={notice} />
+        ) : items.length === 0 ? (
           emptyList
         ) : (
-          <VirtualList
-            items={items}
-            rowHeight={browseRowHeight}
-            renderItem={(item) => <BrowseRow item={item} queue={queue} kinds={kind === 'all'} />}
-          />
+          <div className={waited ? 'reveal' : undefined}>
+            <VirtualList
+              items={items}
+              rowHeight={browseRowHeight}
+              renderItem={(item) => <BrowseRow item={item} queue={queue} kinds={kind === 'all'} />}
+            />
+          </div>
         )}
       </div>
     </Screen>
