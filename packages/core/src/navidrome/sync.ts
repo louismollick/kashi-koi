@@ -1,8 +1,9 @@
 import { libraryDb } from './libraryDb';
 import { cancelAnalyses, loadAnalysisToken } from '../analysis/fetcher';
 import { pauseTranslations, resumeTranslations } from '../japanese/translate';
+import { newestFirst } from '../data/libraryVisibility';
 import { pruneReview } from '../lyrics/review';
-import { carryLyrics, libraryStore, needsLyricsCheck } from '../store/libraryStore';
+import { carryLyrics, libraryStore, mostPlayedFirst, needsLyricsCheck } from '../store/libraryStore';
 import { appStore, dropRemovedSong, fetchLibraryAnalyses, resumePlayback } from '../store/appStore';
 import { settingsStore } from '../store/settingsStore';
 import { sessionStore } from './session';
@@ -215,19 +216,19 @@ export async function scan(
   const targets = libraryStore
     .getState()
     .songs.filter((song) => all || needsLyricsCheck(song))
-    .sort((a, b) => (b.created ?? 0) - (a.created ?? 0));
-  const top = (rank: (song: Song) => number) => [...targets].sort((a, b) => rank(b) - rank(a)).slice(0, SCAN_FIRST);
-  const first = new Set([
-    ...targets.slice(0, SCAN_FIRST),
-    ...top((song) => song.playCount ?? 0),
-    ...top((song) => song.played ?? 0),
-  ]);
+    .sort(newestFirst);
+  const lastPlayedFirst = (a: Song, b: Song) => (b.played ?? 0) - (a.played ?? 0);
+  const first = new Set(
+    [newestFirst, mostPlayedFirst, lastPlayedFirst].flatMap((order) => [...targets].sort(order).slice(0, SCAN_FIRST)),
+  );
+  const rest = targets.filter((song) => !first.has(song));
   let completed = 0,
     errors = 0,
     stopped = false;
   let failure: unknown,
     pending: LyricsResult[] = [],
     saved: LyricsResult[] = [],
+    firstAnalyses: Promise<void> | undefined,
     flushing = Promise.resolve();
   // Saved results stay true after going offline or cancelling; only a new session must not receive them.
   const current = () => valid() || sessionStore.getState().session === session;
@@ -284,7 +285,7 @@ export async function scan(
   };
   libraryStore.setState({ progress: { kind: 'scan', completed, total: targets.length } });
   const timer = setInterval(() => void flush(), 500);
-  for (const round of [[...first], targets.filter((song) => !first.has(song))]) {
+  for (const round of rest.length ? [[...first], rest] : [[...first]]) {
     const songs = round.values();
     await Promise.allSettled(Array.from({ length: SCAN_WORKERS }, () => check(songs)));
     await flush();
@@ -293,12 +294,17 @@ export async function scan(
     if (!online() || stopped) break;
     // After the first round too, so the most played songs can show up in Home's "Played a lot" shelf.
     void resumeTranslations();
-    void fetchLibraryAnalyses();
+    const analyses = fetchLibraryAnalyses();
+    firstAnalyses ??= analyses;
   }
   clearInterval(timer);
   if (stopped) throw failure;
+  // A small library is checked before that shelf has its translations, so a first load gives them a moment.
+  if (settingsStore.getState().lastScanAt === null)
+    await Promise.race([firstAnalyses, new Promise((resolve) => setTimeout(resolve, 2000))]);
   if (online()) {
-    settingsStore.setState({ lastScanAt: Date.now() });
+    // With every check failed nothing was scanned, so a first load stays unfinished and Home offers to try again.
+    if (!errors || errors < targets.length) settingsStore.setState({ lastScanAt: Date.now() });
     if (errors) libraryStore.setState({ error: `${errors} songs could not be checked. Rescan lyrics to retry.` });
   }
 }

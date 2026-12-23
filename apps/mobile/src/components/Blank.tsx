@@ -14,7 +14,7 @@ const widths: [DimensionValue, DimensionValue][] = [
   ['44%', '32%'],
 ];
 
-/** The place of a tile or row still loading: an empty cover and two bars. It never moves; a spinner sits nearby. */
+/** The place of a tile or row still loading: an empty cover and two bars. It never moves. */
 export function Blank({ index, cover }: { index: number; cover: number }) {
   const [title, subtitle] = widths[index % widths.length]!;
   return (

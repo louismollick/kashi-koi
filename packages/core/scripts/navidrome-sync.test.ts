@@ -69,6 +69,7 @@ test('songs without good cached lyrics record retryable errors', async () => {
     );
     assert.deepEqual(saved, [`${song.id}:error`]);
     assert.equal(libraryStore.getState().bySong[song.id]!.lyricsStatus, 'error');
+    assert.equal(settingsStore.getState().lastScanAt, null, 'a scan where every check failed did not happen');
   } finally {
     globalThis.fetch = original;
   }
