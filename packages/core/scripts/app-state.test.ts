@@ -395,7 +395,7 @@ test('visible songs, albums and artists follow the language and cascade from syn
   });
 });
 
-test('albums and artists with only unsynced songs appear only under All songs', () => {
+test('a language hides albums and artists with only unsynced songs', () => {
   assert.ok(getVisibleLibrary({ language: null }).albums.some((album) => album.id === 'tide'));
   assert.ok(getVisibleLibrary({ language: null }).artists.some((artist) => artist.id === 'nagi'));
   assert.ok(!getVisibleLibrary({ language: 'ja' }).albums.some((album) => album.id === 'tide'));

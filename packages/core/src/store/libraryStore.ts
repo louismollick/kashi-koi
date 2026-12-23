@@ -17,6 +17,9 @@ export type Library = {
 /** A library as loaded from SQLite: lyrics are raw input that `setLibrary` derives sentences for. */
 export type LibraryInput = Omit<Library, 'lyrics'> & { lyrics: Record<string, LyricsInput> };
 export type LyricsResult = { songId: string; status: LyricsStatus; lyrics?: LyricsInput };
+/** A song the next lyrics check covers: never checked, or its last check failed. */
+export const needsLyricsCheck = (song: Song) => song.lyricsStatus === 'unchecked' || song.lyricsStatus === 'error';
+
 export type Progress = { kind: 'sync' | 'scan'; completed: number; total: number };
 const empty: Library = { songs: [], albums: [], artists: [], lyrics: {} };
 /** Shared by every song without lyrics (and by no song at all), so reads never rebuild it. */

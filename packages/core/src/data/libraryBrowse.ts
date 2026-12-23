@@ -2,13 +2,14 @@ import { useMemo } from 'react';
 import { lyricsFog } from '../lyrics/fog';
 import { type LibraryLanguage, songLanguageLabels } from '../lyrics/language';
 import { appStore, type RecentSource } from '../store/appStore';
-import { getPlaylistSongs, libraryStore } from '../store/libraryStore';
+import { getPlaylistSongs, libraryStore, needsLyricsCheck } from '../store/libraryStore';
 import type { Album, Artist, LineFog, Playlist, Song, SongLyrics } from '../types/domain';
 import {
   countBy,
   getRecentlyAdded,
   getVisibleLibrary,
   getVisibleSongs,
+  isSongAvailable,
   type LibraryFilters,
   useLibraryFilters,
 } from './libraryVisibility';
@@ -291,16 +292,18 @@ export function useLibraryBrowse({
   );
   const busy = libraryStore((state) => !!state.progress);
   // Songs the language filter can't judge yet.
-  const unchecked = useMemo(
-    () => filters.language !== null && songs.some((song) => song.lyricsStatus === 'unchecked'),
-    [songs, filters],
-  );
+  const unchecked = useMemo(() => filters.language !== null && songs.some(needsLyricsCheck), [songs, filters]);
   return {
     items,
     genres,
     loading: busy && (!songs.length || unchecked),
-    // An empty library isn't the language's doing, so nothing to clear.
-    empty: emptyBrowse({ query: query.trim(), kind, genre, language: songs.length ? filters.language : null }),
+    // With no songs at all (or no downloads in Offline mode), the language isn't why the list is empty.
+    empty: emptyBrowse({
+      query: query.trim(),
+      kind,
+      genre,
+      language: songs.some((song) => isSongAvailable(song.id)) ? filters.language : null,
+    }),
   };
 }
 
