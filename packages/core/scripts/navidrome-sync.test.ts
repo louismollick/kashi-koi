@@ -1,7 +1,7 @@
 import { testQuiz } from './fixtures';
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { scan, scanLyrics, syncLibrary, cancelSync } from '../src/navidrome/sync';
+import { scan, scanLyrics, setOfflineMode, syncLibrary, cancelSync } from '../src/navidrome/sync';
 import { sessionStore } from '../src/navidrome/session';
 import { appStore } from '../src/store/appStore';
 import { settingsStore } from '../src/store/settingsStore';
@@ -139,7 +139,7 @@ test('successful refresh prunes removed review lines, preserves retimed lines, a
 
 test('a failed batch save stops new work, waits for the workers and publishes nothing', async () => {
   const original = globalThis.fetch,
-    targets = Array.from({ length: 12 }, (_, index) => ({
+    targets = Array.from({ length: 40 }, (_, index) => ({
       ...songs[0]!,
       id: String(index),
       lyricsStatus: 'unchecked' as const,
@@ -154,7 +154,7 @@ test('a failed batch save stops new work, waits for the workers and publishes no
   const failure = new Error('SQLite write failed'),
     saved: number[] = [];
   try {
-    // The first four answer at once; the next four wait, so the 500ms flush sees four results and fails.
+    // The first four answer at once; every worker then waits, so the 500ms flush sees four results and fails.
     globalThis.fetch = async () => {
       if (requests++ >= 4) await gate;
       return Response.json({ 'subsonic-response': { status: 'ok', lyricsList: {} } });
@@ -182,7 +182,7 @@ test('a failed batch save stops new work, waits for the workers and publishes no
     release();
     assert.equal(await result, failure);
     assert.deepEqual(saved, [4]);
-    assert.equal(requests, 8);
+    assert.equal(requests, 20, 'no worker takes another song after the failure');
     assert.ok(libraryStore.getState().songs.every((song) => song.lyricsStatus === 'unchecked'));
     assert.equal(settingsStore.getState().lastScanAt, null);
   } finally {
@@ -376,6 +376,41 @@ test('scans check recently added songs first and publish results together', asyn
   }
 });
 
+test('a scan checks the songs Home shows first and publishes twice', async () => {
+  const original = globalThis.fetch,
+    // 300 songs, the oldest of which are the most and the last played.
+    targets = Array.from({ length: 300 }, (_, index) => ({
+      ...songs[0]!,
+      id: String(index),
+      created: 1000 - index,
+      playCount: index >= 290 ? index : undefined,
+      played: index >= 280 && index < 290 ? index : undefined,
+      lyricsStatus: 'unchecked' as const,
+    }));
+  libraryStore.getState().setLibrary({ songs: targets, albums, artists, lyrics: {} });
+  const published: string[][] = [];
+  const unsubscribe = libraryStore.subscribe((state, previous) => {
+    if (state.songs !== previous.songs)
+      published.push(state.songs.filter((song) => song.lyricsStatus !== 'unchecked').map((song) => song.id));
+  });
+  try {
+    globalThis.fetch = async () => Response.json({ 'subsonic-response': { status: 'ok', lyricsList: {} } });
+    await scan(
+      session,
+      false,
+      () => true,
+      async () => {},
+    );
+    assert.equal(published.length, 2);
+    assert.ok(published[0]!.length < 200);
+    for (const id of ['0', '59', '280', '290', '299']) assert.ok(published[0]!.includes(id), `song ${id} comes first`);
+    assert.equal(published[1]!.length, 300);
+  } finally {
+    unsubscribe();
+    globalThis.fetch = original;
+  }
+});
+
 test('switching offline after a save still publishes that saved result', async () => {
   const original = globalThis.fetch,
     song = { ...songs[0]!, lyricsStatus: 'unchecked' as const };
@@ -393,6 +428,32 @@ test('switching offline after a save still publishes that saved result', async (
     );
     assert.equal(libraryStore.getState().bySong[song.id]!.lyricsStatus, 'none');
     assert.equal(settingsStore.getState().lastScanAt, null);
+  } finally {
+    sessionStore.setState({ session: null });
+    globalThis.fetch = original;
+  }
+});
+
+test('leaving Offline mode picks an unfinished first load back up, and only that', async () => {
+  const original = globalThis.fetch;
+  const paths: string[] = [];
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+  try {
+    sessionStore.setState({ session });
+    globalThis.fetch = async (input) => {
+      paths.push(new URL(String(input)).pathname);
+      throw new Error('stop here');
+    };
+    for (const lastScanAt of [Date.now(), null]) {
+      settingsStore.setState({ lastScanAt });
+      setOfflineMode(true);
+      setOfflineMode(false);
+      await settle();
+      assert.equal(
+        paths.some((path) => path.includes('search3')),
+        lastScanAt === null,
+      );
+    }
   } finally {
     sessionStore.setState({ session: null });
     globalThis.fetch = original;

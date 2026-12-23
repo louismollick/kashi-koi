@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useHomeNotice } from '@kashi-koi/core/data/libraryBrowse';
 import { settingsStore } from '@kashi-koi/core/store/settingsStore';
 import { colors } from '@/constants/theme';
 import { useDueCount } from '@/hooks/useDueCount';
@@ -10,14 +11,16 @@ import { useHarborArt } from '@/components/Harbor';
 import { HomeShelves } from '@/components/HomeShelves';
 import { UpdateTag } from '@/components/Header';
 import { Mascot } from '@/components/Mascot';
+import { Notice } from '@/components/Notice';
 import { ReviewChip } from '@/components/ReviewChip';
 import { IconButton, Tag, styles } from '@/components/ui';
 
 /**
  * The harbor panorama under the status bar: logo and settings over the sky, the mascot on the deck beside the review
- * chip, and the koi count (perfect runs) on the right. She holds up a koi once nothing is due.
+ * chip, and the koi count (perfect runs) on the right. She holds up a koi once nothing is due,
+ * and looks at a bare hook when the library didn't load (`failed`).
  */
-function Hud() {
+function Hud({ failed }: { failed: boolean }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const count = useDueCount();
@@ -75,7 +78,7 @@ function Hud() {
         />
       </View>
       <View style={{ position: 'absolute', left: 0, bottom: -12 }}>
-        <Mascot size={118} pose={count ? 'play' : 'catch'} />
+        <Mascot size={118} pose={failed ? 'miss' : count ? 'play' : 'catch'} />
       </View>
       <View style={{ position: 'absolute', left: 104, bottom: 28 }}>
         <ReviewChip />
@@ -89,11 +92,14 @@ function Hud() {
 
 /** Home: the harbor HUD, then Recently added (a two-column grid) and the most played songs that aren't perfect. */
 export default function HomeScreen() {
+  const notice = useHomeNotice();
   return (
     <View style={styles.page}>
-      <Hud />
+      <Hud failed={notice?.kind === 'error'} />
       <ScrollView showsVerticalScrollIndicator={false}>
-        <HomeShelves />
+        <View style={{ paddingHorizontal: 14, paddingBottom: 16 }}>
+          {notice ? <Notice notice={notice} /> : <HomeShelves />}
+        </View>
       </ScrollView>
     </View>
   );

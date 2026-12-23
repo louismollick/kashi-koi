@@ -1,3 +1,4 @@
+import { useHomeNotice } from '@kashi-koi/core/data/libraryBrowse';
 import { settingsStore } from '@kashi-koi/core/store/settingsStore';
 import { colors } from '@kashi-koi/design/tokens';
 import { createFileRoute, Link, Navigate, useNavigate } from '@tanstack/react-router';
@@ -6,6 +7,7 @@ import { KoiCount } from '@/components/Fog';
 import { harborArt } from '@/components/Harbor';
 import { HomeShelves } from '@/components/HomeShelves';
 import { Mascot } from '@/components/Mascot';
+import { Notice } from '@/components/Notice';
 import { ReviewChip } from '@/components/ReviewChip';
 import { Screen } from '@/components/Screen';
 import { useDueCount } from '@/components/TabBar';
@@ -22,9 +24,10 @@ const logoTop = 'max(calc(env(safe-area-inset-top) - 2px), 8px)';
 
 /**
  * A harbor strip under the status bar: logo and settings over the sky, the mascot on the deck beside the
- * review chip, and the koi count (perfect runs) on the right. She holds up a koi once nothing is due.
+ * review chip, and the koi count (perfect runs) on the right. She holds up a koi once nothing is due, and looks at a
+ * bare hook when the library didn't load (`failed`).
  */
-function Hud() {
+function Hud({ failed }: { failed: boolean }) {
   const navigate = useNavigate();
   const count = useDueCount();
   const offline = settingsStore((state) => state.offlineMode);
@@ -61,7 +64,7 @@ function Hud() {
         </span>
       </div>
       <div className="absolute -bottom-3 left-0">
-        <Mascot size={118} pose={count ? 'play' : 'catch'} />
+        <Mascot size={118} pose={failed ? 'miss' : count ? 'play' : 'catch'} />
       </div>
       <div className="absolute bottom-7 left-[104px]">
         <ReviewChip />
@@ -78,11 +81,12 @@ function Hud() {
  * The desktop has no separate Home: the Library, headed by the same shelves, is its home.
  */
 function HomeScreen() {
+  const notice = useHomeNotice();
   if (useIsDesktop()) return <Navigate to="/library" replace />;
   return (
-    <Screen header={<Hud />}>
+    <Screen header={<Hud failed={notice?.kind === 'error'} />}>
       <div className="px-[14px] pb-4">
-        <HomeShelves added={4} played={4} columns={2} />
+        {notice ? <Notice notice={notice} /> : <HomeShelves added={4} played={4} columns={2} />}
       </div>
     </Screen>
   );

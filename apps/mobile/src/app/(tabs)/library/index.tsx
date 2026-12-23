@@ -14,12 +14,15 @@ import {
   browseSortLabels,
   browseSorts,
   newShuffleSeed,
+  useHomeNotice,
   useLibraryBrowse,
 } from '@kashi-koi/core/data/libraryBrowse';
 import { PixelFrame } from '@/components/PixelFrame';
+import { Blank } from '@/components/Blank';
 import { BrowseRow } from '@/components/BrowseRow';
 import { Icon } from '@/components/Icon';
-import { PixelSpinner } from '@/components/PixelSpinner';
+import { Notice } from '@/components/Notice';
+import { songRowHeight } from '@/components/SongRow';
 import { Dropdown, IconButton, Label, PixelButton, styles } from '@/components/ui';
 
 const kindLabels: Record<BrowseKind, string> = {
@@ -71,10 +74,17 @@ export default function LibraryScreen() {
     ],
     [genres, genre],
   );
-  const emptyList = loading ? (
-    <View style={[styles.row, { paddingVertical: 16 }]}>
-      <PixelSpinner />
-      <Label muted>Loading your library</Label>
+  const notice = useHomeNotice(),
+    failed = notice?.kind === 'error';
+  const emptyList = failed ? (
+    <Notice notice={notice} />
+  ) : loading ? (
+    <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading your library">
+      {[...Array(12).keys()].map((index) => (
+        <View key={index} style={{ height: songRowHeight, justifyContent: 'center' }}>
+          <Blank index={index} cover={40} />
+        </View>
+      ))}
     </View>
   ) : (
     <View style={{ alignItems: 'flex-start', gap: 10, paddingVertical: 16 }}>
@@ -165,7 +175,9 @@ export default function LibraryScreen() {
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 16 }}
         ListHeaderComponent={
-          error ? <Label style={{ fontSize: 14, color: colors.red, paddingVertical: 8 }}>{error}</Label> : null
+          error && !failed ? (
+            <Label style={{ fontSize: 14, color: colors.red, paddingVertical: 8 }}>{error}</Label>
+          ) : null
         }
         ListEmptyComponent={emptyList}
         renderItem={({ item }) => <BrowseRow item={item} queue={queue} kinds={kind === 'all'} />}

@@ -1,12 +1,14 @@
-import type { ReactNode } from 'react';
-import { type BrowseSort, useHomeShelves } from '@kashi-koi/core/data/libraryBrowse';
+import { type ReactNode, useState } from 'react';
+import { type BrowseSort, type HomeShelf, useHomeShelves } from '@kashi-koi/core/data/libraryBrowse';
 import type { Mix } from '@kashi-koi/core/data/mixes';
 import { appStore } from '@kashi-koi/core/store/appStore';
-import { getAlbum, getSong, libraryStore } from '@kashi-koi/core/store/libraryStore';
+import { getAlbum, getSong } from '@kashi-koi/core/store/libraryStore';
 import type { Song } from '@kashi-koi/core/types/domain';
 import { colors } from '@kashi-koi/design/tokens';
 import { Link } from '@tanstack/react-router';
 import { useOpenPlayer } from '@/hooks/useOpenPlayer';
+import { cn } from '@/lib/cn';
+import { Blank } from './Blank';
 import { Cover } from './Cover';
 import { Percent, useSongFog } from './Fog';
 import { PixelSpinner } from './PixelSpinner';
@@ -79,79 +81,81 @@ function MixTile({ mix }: { mix: Mix }) {
   );
 }
 
-/** A shelf's tiles in `columns` equal columns. */
-function Grid({ columns, children }: { columns: number; children: ReactNode }) {
+/**
+ * One titled shelf in `columns` equal columns. While its songs load it holds its place with blank tiles, and with the
+ * spinner instead of "More ▶" if it is the first one waiting.
+ */
+function Tiles<T extends { id: string }>({
+  title,
+  shelf,
+  columns,
+  busy,
+  more,
+  tile,
+}: {
+  title: string;
+  shelf: HomeShelf<T>;
+  columns: number;
+  busy: boolean;
+  more: ReactNode;
+  tile: (item: T) => ReactNode;
+}) {
+  // Only tiles that replace blank ones fade in, not a Home opened with its shelves ready.
+  const [waited] = useState(shelf.waiting);
+  const count = shelf.waiting ? shelf.slots : shelf.items.length;
+  if (!count) return null;
   return (
-    <div className="grid gap-x-[10px] gap-y-1.5" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-      {children}
-    </div>
+    <section aria-label={title} aria-busy={shelf.waiting}>
+      <Shelf title={title} more={shelf.waiting ? busy && <PixelSpinner color={colors.lavender} /> : more} />
+      <div
+        key={String(shelf.waiting)}
+        className={cn('grid gap-x-[10px] gap-y-1.5', waited && !shelf.waiting && 'reveal')}
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+      >
+        {shelf.waiting
+          ? [...Array(count).keys()].map((index) => <Blank key={index} index={index} cover={46} />)
+          : shelf.items.map(tile)}
+      </div>
+    </section>
   );
 }
 
 /**
  * Home's shelves, also heading the desktop Library, each a grid of quick tiles in `columns` columns: the `added`
  * newest songs, the mood and genre mixes, then the `played` most played songs that aren't perfect yet. Home's counts
- * keep all three on one phone screen. While the first sync or lyrics scan leaves the song shelves empty, the
- * progress line stands in for them.
+ * keep all three on one phone screen.
  */
-export function HomeShelves({
-  added,
-  played,
-  columns,
-  showProgress = true,
-}: {
-  added: number;
-  played: number;
-  columns: number;
-  /** Off in the desktop Library, whose list has its own loading state. */
-  showProgress?: boolean;
-}) {
-  const shelves = useHomeShelves({ added, played });
-  const progress = libraryStore((state) => state.progress);
-  const recentIds = shelves.recentlyAdded.map((song) => song.id),
-    playedIds = shelves.playedNotPerfect.map((song) => song.id);
+export function HomeShelves({ added, played, columns }: { added: number; played: number; columns: number }) {
+  const { recentlyAdded, mixes, playedNotPerfect } = useHomeShelves({ added, played });
+  const recentIds = recentlyAdded.items.map((song) => song.id),
+    playedIds = playedNotPerfect.items.map((song) => song.id);
+  const first = [recentlyAdded, mixes, playedNotPerfect].find((shelf) => shelf.waiting && shelf.slots);
   return (
     <div>
-      {/* Only in place of the shelves: above them, the routine sync at launch would push them down, then back. */}
-      {showProgress && progress && !shelves.recentlyAdded.length && !shelves.playedNotPerfect.length && (
-        <span className="flex items-center gap-2 pt-[10px]">
-          <PixelSpinner color={colors.lavender} />
-          <Label className="text-sm" style={{ color: colors.dim }}>
-            {progress.kind === 'sync' ? 'Syncing library' : 'Checking lyrics'}… {progress.completed.toLocaleString()} /{' '}
-            {progress.total.toLocaleString()}
-          </Label>
-        </span>
-      )}
-      {shelves.recentlyAdded.length > 0 && (
-        <>
-          <Shelf title="Recently added" more={<More sort="added" />} />
-          <Grid columns={columns}>
-            {shelves.recentlyAdded.map((song) => (
-              <QuickTile key={song.id} song={song} queue={recentIds} />
-            ))}
-          </Grid>
-        </>
-      )}
-      {shelves.mixes.length > 0 && (
-        <>
-          <Shelf title="Mixes" more={<More kind="playlists" sort="recents" />} />
-          <Grid columns={columns}>
-            {shelves.mixes.map((mix) => (
-              <MixTile key={mix.id} mix={mix} />
-            ))}
-          </Grid>
-        </>
-      )}
-      {shelves.playedNotPerfect.length > 0 && (
-        <>
-          <Shelf title="Played a lot, not perfect" more={<More sort="played" />} />
-          <Grid columns={columns}>
-            {shelves.playedNotPerfect.map((song) => (
-              <QuickTile key={song.id} song={song} queue={playedIds} />
-            ))}
-          </Grid>
-        </>
-      )}
+      <Tiles
+        title="Recently added"
+        shelf={recentlyAdded}
+        columns={columns}
+        busy={first === recentlyAdded}
+        more={<More sort="added" />}
+        tile={(song) => <QuickTile key={song.id} song={song} queue={recentIds} />}
+      />
+      <Tiles
+        title="Mixes"
+        shelf={mixes}
+        columns={columns}
+        busy={first === mixes}
+        more={<More kind="playlists" sort="recents" />}
+        tile={(mix) => <MixTile key={mix.id} mix={mix} />}
+      />
+      <Tiles
+        title="Played a lot, not perfect"
+        shelf={playedNotPerfect}
+        columns={columns}
+        busy={first === playedNotPerfect}
+        more={<More sort="played" />}
+        tile={(song) => <QuickTile key={song.id} song={song} queue={playedIds} />}
+      />
     </div>
   );
 }

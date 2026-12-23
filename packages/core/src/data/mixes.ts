@@ -13,7 +13,7 @@ const moods = ['energetic', 'chill'];
 /** A mood or family needs this many visible songs to get a mix; low enough that a few dozen downloads still make mixes offline. */
 const MIN_SONGS = 5;
 /** Home shows at most this many mixes: the moods, then the biggest genre families. */
-const MAX_MIXES = 6;
+export const MAX_MIXES = 6;
 
 /** Song ids per label, in the order given, keeping labels with at least `MIN_SONGS` songs. */
 function groupBy(songs: Song[], labels: (song: Song) => string[]) {

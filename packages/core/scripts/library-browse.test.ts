@@ -112,6 +112,15 @@ test('Played a lot, not perfect skips unplayed, unquizzable and fully cleared so
     ['a', 'b'],
   );
   assert.deepEqual(playedNotPerfect([song('x', { playCount: 3 })], {}, {}, 5), [], 'no lyrics, no quiz');
+  // a is played more than b, so in order b waits until a's translations arrive.
+  const untranslated = lyrics('a');
+  for (const line of untranslated.lines) delete line.translation;
+  const pending = { ...all, a: withSentences(untranslated) };
+  assert.deepEqual(
+    playedNotPerfect(songs, pending, fog, 5).map((song) => song.id),
+    ['b'],
+  );
+  assert.deepEqual(playedNotPerfect(songs, pending, fog, 5, true), []);
 });
 
 test('Artists group by album artist, so a compilation lists under its album artist', () => {

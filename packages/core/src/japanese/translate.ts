@@ -1,6 +1,6 @@
 import { libraryDb } from '../navidrome/libraryDb';
 import { settingsStore } from '../store/settingsStore';
-import { getLineText, getLyrics, libraryStore, type Translations } from '../store/libraryStore';
+import { getLineText, getLyrics, libraryStore, mostPlayedFirst, type Translations } from '../store/libraryStore';
 import { alignReading, isJapanese } from './text';
 
 export type TranslationStatus = 'installed' | 'supported' | 'unsupported';
@@ -68,7 +68,7 @@ libraryStore.subscribe((state, previous) => {
   }
 });
 
-/** Playback's song and remaining queue go ahead of the library backlog. */
+/** Playback's song and remaining queue go ahead of the library backlog, which runs most played first. */
 export function prioritizeTranslations(ids: string[]) {
   if (settingsStore.getState().offlineMode) return;
   priority = [...new Set([...ids, ...priority])];
@@ -76,9 +76,8 @@ export function prioritizeTranslations(ids: string[]) {
   if (active) void work();
 }
 function rebuildQueue() {
-  queue = [...new Set([...priority, ...libraryStore.getState().songs.map((song) => song.id)])].filter(
-    (id) => !failed.has(id) && needsTranslation(id),
-  );
+  const library = [...libraryStore.getState().songs].sort(mostPlayedFirst).map((song) => song.id);
+  queue = [...new Set([...priority, ...library])].filter((id) => !failed.has(id) && needsTranslation(id));
   cursor = 0;
   queueDirty = false;
   libraryStore.setState({ translationSongIds: new Set(queue) });

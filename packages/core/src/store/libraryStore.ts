@@ -20,6 +20,10 @@ export type LyricsResult = { songId: string; status: LyricsStatus; lyrics?: Lyri
 /** A song the next lyrics check covers: never checked, or its last check failed. */
 export const needsLyricsCheck = (song: Song) => song.lyricsStatus === 'unchecked' || song.lyricsStatus === 'error';
 
+/** Most played first, then last played: the order of Home's "Played a lot" shelf and of the work that fills it. */
+export const mostPlayedFirst = (a: Song, b: Song) =>
+  (b.playCount ?? 0) - (a.playCount ?? 0) || (b.played ?? 0) - (a.played ?? 0);
+
 export type Progress = { kind: 'sync' | 'scan'; completed: number; total: number };
 const empty: Library = { songs: [], albums: [], artists: [], lyrics: {} };
 /** Shared by every song without lyrics (and by no song at all), so reads never rebuild it. */
