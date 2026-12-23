@@ -1,4 +1,4 @@
-/** The languages the Library can filter by, judged from a song's lyrics text. */
+/** The languages a song can be sung in, judged from a song's lyrics text. */
 export const songLanguages = ['ja', 'en', 'ko', 'zh', 'other'] as const;
 export type SongLanguage = (typeof songLanguages)[number];
 export const songLanguageLabels: Record<SongLanguage, string> = {
@@ -8,10 +8,13 @@ export const songLanguageLabels: Record<SongLanguage, string> = {
   zh: 'Chinese',
   other: 'Other',
 };
-/** The Library's language menu: All languages, then each language. Fixed, so a search never hides an option. */
-export const languageOptions: { value: SongLanguage | ''; label: string }[] = [
-  { value: '', label: 'All languages' },
+/** What the Library's language menu can pick: songs with synced lyrics in one language, or songs without any. */
+export type LibraryLanguage = SongLanguage | 'none';
+/** The Library's language menu, with '' for All songs. Fixed, so a search never hides an option. */
+export const languageOptions: { value: LibraryLanguage | ''; label: string }[] = [
+  { value: '', label: 'All songs' },
   ...songLanguages.map((value) => ({ value, label: songLanguageLabels[value] })),
+  { value: 'none', label: 'No lyrics' },
 ];
 
 const count = (text: string, pattern: RegExp) => text.match(pattern)?.length ?? 0;

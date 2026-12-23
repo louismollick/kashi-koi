@@ -2,7 +2,7 @@ import { libraryDb } from './libraryDb';
 import { cancelAnalyses, loadAnalysisToken } from '../analysis/fetcher';
 import { pauseTranslations, resumeTranslations } from '../japanese/translate';
 import { pruneReview } from '../lyrics/review';
-import { carryLyrics, libraryStore } from '../store/libraryStore';
+import { carryLyrics, libraryStore, needsLyricsCheck } from '../store/libraryStore';
 import { appStore, dropRemovedSong, fetchLibraryAnalyses, resumePlayback } from '../store/appStore';
 import { settingsStore } from '../store/settingsStore';
 import { sessionStore } from './session';
@@ -205,7 +205,7 @@ export async function scan(
   const online = () => valid() && !settingsStore.getState().offlineMode;
   const targets = libraryStore
     .getState()
-    .songs.filter((song) => all || ['unchecked', 'error'].includes(song.lyricsStatus))
+    .songs.filter((song) => all || needsLyricsCheck(song))
     // Recently added first, so Home settles before the long tail.
     .sort((a, b) => (b.created ?? 0) - (a.created ?? 0));
   let cursor = 0,

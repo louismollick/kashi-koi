@@ -1,15 +1,15 @@
 import { useMemo } from 'react';
 import { lyricsFog } from '../lyrics/fog';
+import { type LibraryLanguage, songLanguageLabels } from '../lyrics/language';
 import { appStore, type RecentSource } from '../store/appStore';
-import { getPlaylistSongs, libraryStore } from '../store/libraryStore';
+import { getPlaylistSongs, libraryStore, needsLyricsCheck } from '../store/libraryStore';
 import type { Album, Artist, LineFog, Playlist, Song, SongLyrics } from '../types/domain';
 import {
   countBy,
   getRecentlyAdded,
   getVisibleLibrary,
   getVisibleSongs,
-  hiddenSongCount,
-  isPlaylistHidden,
+  isSongAvailable,
   type LibraryFilters,
   useLibraryFilters,
 } from './libraryVisibility';
@@ -205,10 +205,40 @@ export function playedNotPerfect(
   return picked;
 }
 
+const kindNouns: Record<BrowseKind, string> = {
+  all: 'matches',
+  albums: 'albums',
+  artists: 'artists',
+  songs: 'songs',
+  playlists: 'playlists',
+};
+
+/** What an empty Library list says, and the filter its button clears: the genre first, then the language. */
+export function emptyBrowse({
+  query,
+  kind,
+  genre,
+  language,
+}: {
+  query: string;
+  kind: BrowseKind;
+  genre: string | null;
+  language: LibraryLanguage | null;
+}): { text: string; clear?: 'genre' | 'language' } {
+  if (genre) return { text: `No ${kindNouns[kind]} in ${genre}`, clear: 'genre' };
+  const noun = query ? 'matches' : kind === 'all' ? 'songs' : kindNouns[kind];
+  if (language === null) return { text: `No ${noun}` };
+  const which =
+    language === 'none'
+      ? 'without lyrics'
+      : `in ${language === 'other' ? 'other languages' : songLanguageLabels[language]}`;
+  return { text: `No ${noun} ${which}`, clear: 'language' };
+}
+
 /**
  * Everything the Library screen lists: the rows for a search, type, sort and genre (Playlists also lists every mix);
- * the genres to pick from (across the visible matches); and how many matching songs (or, on Playlists, playlists) the
- * lyric filters hide.
+ * the genres to pick from (across the visible matches); and what to show when there are no rows. `loading` means the
+ * first sync or a lyrics check could still fill an empty list.
  */
 export function useLibraryBrowse({
   query,
@@ -238,7 +268,7 @@ export function useLibraryBrowse({
   }, [songs, filters]);
   // Visibility reads each song's lyrics, which only change with `songs`, so this recomputes with the library,
   // filters or search.
-  const { source, genres, hidden } = useMemo(() => {
+  const { source, genres } = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const matching = needle
       ? songs.filter((song) => `${song.title} ${song.artist} ${song.album}`.toLowerCase().includes(needle))
@@ -247,34 +277,39 @@ export function useLibraryBrowse({
     // Playlists match by name; their songs go through the same filters.
     const named = playlists
       .filter((playlist) => playlist.name.toLowerCase().includes(needle))
-      .map((playlist) => ({ playlist, all: getPlaylistSongs(playlist.id) }));
+      .map((playlist) => ({ playlist, songs: getVisibleSongs(getPlaylistSongs(playlist.id), filters) }));
     const source: BrowseSource = {
       ...visible,
-      playlists: named.map(({ playlist, all }) => ({ playlist, songs: getVisibleSongs(all, filters) })),
+      playlists: named,
       // Mixes match the search by title, like playlists by name.
       mixes: mixes.filter(({ mix }) => mix.title.toLowerCase().includes(needle)),
     };
-    return {
-      source,
-      genres: genreCounts(visible.songs),
-      hidden: {
-        songs: hiddenSongCount(matching, filters),
-        playlists: named.filter(({ all }) => isPlaylistHidden(all, filters)).length,
-      },
-    };
+    return { source, genres: genreCounts(visible.songs) };
   }, [songs, albums, artists, playlists, mixes, filters, query]);
   const items = useMemo(
     () => browseLibrary(source, { kind, sort, genre, recents, seed }),
     [source, kind, sort, genre, recents, seed],
   );
-  // The Playlists list counts whole hidden playlists, since a playlist's name can match where its songs don't.
-  return { items, genres, hidden: kind === 'playlists' ? hidden.playlists : hidden.songs };
+  const busy = libraryStore((state) => !!state.progress);
+  // Songs the language filter can't judge yet.
+  const unchecked = useMemo(() => filters.language !== null && songs.some(needsLyricsCheck), [songs, filters]);
+  return {
+    items,
+    genres,
+    loading: busy && (!songs.length || unchecked),
+    // With no songs at all (or no downloads in Offline mode), the language isn't why the list is empty.
+    empty: emptyBrowse({
+      query: query.trim(),
+      kind,
+      genre,
+      language: songs.some((song) => isSongAvailable(song.id)) ? filters.language : null,
+    }),
+  };
 }
 
 /**
- * An artist page: the artist's own albums (by album artist) that have visible songs, newest first, each album's
- * visible song count, and how many of those albums' songs the lyric filters hide. Compilation tracks can credit
- * another artist, so both the list and the hidden count follow the album, not the song's artist.
+ * An artist page: the artist's own albums (by album artist) that have visible songs, newest first, and each album's
+ * visible song count. Compilation tracks can credit another artist, so both follow the album, not the song's artist.
  */
 export function artistPage(artistId: string, filters: LibraryFilters, source: { songs: Song[]; albums: Album[] }) {
   const ownAlbums = source.albums.filter((album) => album.artistId === artistId),
@@ -284,7 +319,6 @@ export function artistPage(artistId: string, filters: LibraryFilters, source: { 
   return {
     albums: visible.albums.sort((a, b) => (b.year ?? 0) - (a.year ?? 0)),
     albumCounts: countBy(visible.songs, (song) => song.albumId),
-    hiddenCount: hiddenSongCount(albumSongs, filters),
   };
 }
 

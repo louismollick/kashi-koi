@@ -226,8 +226,7 @@ export default function SettingsScreen() {
   const [refreshingArt, setRefreshingArt] = useState(false),
     [artMessage, setArtMessage] = useState<string | null>(null);
   const answerTime = settingsStore((state) => state.answerTime);
-  const hiding = settingsStore((state) => state.hideSongsWithoutSyncedLyrics),
-    lastSync = settingsStore((state) => state.lastSyncAt),
+  const lastSync = settingsStore((state) => state.lastSyncAt),
     lastScan = settingsStore((state) => state.lastScanAt);
   const library = libraryStore((state) => state.songs),
     progress = libraryStore((state) => state.progress),
@@ -296,13 +295,6 @@ export default function SettingsScreen() {
             </View>
           }
         >
-          <Row label="Hide songs without synced lyrics">
-            <PixelToggle
-              label="Hide songs without synced lyrics"
-              on={hiding}
-              onPress={() => settingsStore.getState().toggleHideSongsWithoutSyncedLyrics()}
-            />
-          </Row>
           <Row
             label="Sync library"
             detail={progress?.kind === 'sync' ? `Syncing ${scanning}` : when(lastSync)}

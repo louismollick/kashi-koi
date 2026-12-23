@@ -7,7 +7,6 @@ import { useMemo } from 'react';
 import { AlbumTile, albumTileHeight } from '@/components/AlbumTile';
 import { Cover } from '@/components/Cover';
 import { ScreenHeader } from '@/components/Header';
-import { HiddenSongsRow } from '@/components/HiddenSongsRow';
 import { PlayButtons } from '@/components/PlayButtons';
 import { Screen } from '@/components/Screen';
 import { Label, SectionHeader } from '@/components/ui';
@@ -29,7 +28,6 @@ function ArtistDetailScreen() {
     albums: artistAlbums,
     albumCounts,
     synced,
-    hiddenCount,
   } = useMemo(
     () => ({ ...artistPage(id, filters, { songs, albums }), synced: syncedIds(songs) }),
     [id, songs, albums, filters],
@@ -71,11 +69,10 @@ function ArtistDetailScreen() {
                 album={album}
                 size={size}
                 count={albumCounts.get(album.id) ?? 0}
-                noLyrics={!filters.hideUnsynced && !synced.albums.has(album.id)}
+                noLyrics={filters.language === null && !synced.albums.has(album.id)}
               />
             )}
           />
-          <HiddenSongsRow count={hiddenCount} />
         </div>
       </div>
     </Screen>

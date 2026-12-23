@@ -103,7 +103,7 @@ export function HomeShelves({
   added: number;
   played: number;
   columns: number;
-  /** The desktop Library shows sync progress under its own filters instead. */
+  /** Off in the desktop Library, whose list has its own loading state. */
   showProgress?: boolean;
 }) {
   const shelves = useHomeShelves({ added, played });

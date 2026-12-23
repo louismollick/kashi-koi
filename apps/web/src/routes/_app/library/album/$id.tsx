@@ -1,4 +1,4 @@
-import { getVisibleSongs, hiddenSongCount, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
+import { getVisibleSongs, songCountLabel, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
 import { appStore } from '@kashi-koi/core/store/appStore';
 import { getAlbum, getAlbumSongs, libraryStore } from '@kashi-koi/core/store/libraryStore';
 import { colors } from '@kashi-koi/design/tokens';
@@ -7,7 +7,6 @@ import { useMemo } from 'react';
 import { Cover } from '@/components/Cover';
 import { DetailHeader } from '@/components/DetailHeader';
 import { ScreenHeader } from '@/components/Header';
-import { HiddenSongsRow } from '@/components/HiddenSongsRow';
 import { PlayButtons } from '@/components/PlayButtons';
 import { Screen } from '@/components/Screen';
 import { SongRow, songRowHeight } from '@/components/SongRow';
@@ -26,13 +25,13 @@ function AlbumDetailScreen() {
   const album = getAlbum(id);
   // Visibility reads each song's lyrics, which only change with `songs`; `queue` stays stable so the memoized rows don't re-render.
   // biome-ignore lint/correctness/useExhaustiveDependencies: songs invalidates the album's tracks, which are read from the store
-  const { tracks, queue, hiddenCount } = useMemo(() => {
+  const { tracks, queue, total } = useMemo(() => {
     const allTracks = album ? getAlbumSongs(album.id) : [],
       tracks = getVisibleSongs(allTracks, filters);
     return {
       tracks,
       queue: tracks.map((song) => song.id),
-      hiddenCount: hiddenSongCount(allTracks, filters),
+      total: allTracks.length,
     };
   }, [album, songs, filters]);
   if (!album)
@@ -60,7 +59,7 @@ function AlbumDetailScreen() {
               </Label>
             </Link>
             <Label muted className="block text-[13px]">
-              {album.year} · {tracks.length} {tracks.length === 1 ? 'song' : 'songs'}
+              {album.year} · {songCountLabel(tracks.length, total)}
             </Label>
           </div>
           <PlayButtons
@@ -75,7 +74,6 @@ function AlbumDetailScreen() {
             rowHeight={songRowHeight}
             renderItem={(song, index) => <SongRow song={song} number={index + 1} queue={queue} from={`album:${id}`} />}
           />
-          <HiddenSongsRow count={hiddenCount} album />
         </div>
       </div>
     </Screen>

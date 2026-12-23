@@ -1,16 +1,10 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { artistPage } from '../src/data/libraryBrowse';
-import {
-  getLibraryFilters,
-  getVisibleSongs,
-  hasJapaneseLyrics,
-  isPlaylistHidden,
-  type LibraryFilters,
-} from '../src/data/libraryVisibility';
+import { getLibraryFilters, getVisibleSongs, hasJapaneseLyrics, songCountLabel } from '../src/data/libraryVisibility';
 import { downloadStore } from '../src/downloads/store';
 import { isJapanese } from '../src/japanese/text';
-import { detectSongLanguage, type SongLanguage } from '../src/lyrics/language';
+import { detectSongLanguage, type LibraryLanguage } from '../src/lyrics/language';
 import { withSentences } from '../src/lyrics/sentences';
 import { getLineText, libraryStore } from '../src/store/libraryStore';
 import { settingsStore } from '../src/store/settingsStore';
@@ -107,7 +101,7 @@ test('hasJapaneseLyrics follows lyrics results and survives translations', () =>
 });
 
 test('the Japanese language keeps the same songs as a full scan', () => {
-  settingsStore.setState({ hideSongsWithoutSyncedLyrics: true, libraryLanguage: 'ja' });
+  settingsStore.setState({ libraryLanguage: 'ja' });
   const visible = getVisibleSongs(libraryStore.getState().songs, getLibraryFilters()).map((song) => song.id);
   const state = libraryStore.getState();
   assert.deepEqual(
@@ -120,33 +114,35 @@ test('the Japanese language keeps the same songs as a full scan', () => {
   );
 });
 
-test('each hide setting changes the visible songs on its own', () => {
-  const visible = (hideSongsWithoutSyncedLyrics: boolean, libraryLanguage: SongLanguage | null) => {
-    settingsStore.setState({ hideSongsWithoutSyncedLyrics, libraryLanguage });
+test('the language filter shows one language, only songs without lyrics, or every song', () => {
+  const visible = (libraryLanguage: LibraryLanguage | null) => {
+    settingsStore.setState({ libraryLanguage });
     return getVisibleSongs(libraryStore.getState().songs, getLibraryFilters()).map(
       (song) => cases[Number(song.id.slice(1))]!.name,
     );
   };
   // Kanji without kana reads as Chinese, so only kana counts as Japanese here.
-  const japanese = ['kana', 'katakana'];
-  const chinese = [
+  assert.deepEqual(visible('ja'), ['kana', 'katakana']);
+  assert.deepEqual(visible('zh'), [
     'kanji after English',
     'repeat marks alone',
     'segments joining to Japanese',
     'line outside the timeline',
-  ];
-  const otherSynced = [...chinese, 'English only', 'punctuation only', 'no lines'];
-  const unsynced = ['unchecked', 'no lyrics', 'error'];
-  const order = cases.map((item) => item.name);
-  const sorted = (names: string[]) => names.sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  assert.deepEqual(visible(true, 'ja'), sorted([...japanese]));
-  assert.deepEqual(visible(true, 'zh'), sorted([...chinese]));
-  assert.deepEqual(visible(true, 'en'), ['English only']);
-  // Turning off the synced setting alone brings back songs without synced lyrics; their language is unknown.
-  assert.deepEqual(visible(false, 'ja'), sorted([...japanese, ...unsynced]));
-  // Every language brings back synced songs in other languages.
-  assert.deepEqual(visible(true, null), sorted([...japanese, ...otherSynced]));
-  assert.deepEqual(visible(false, null), order);
+  ]);
+  assert.deepEqual(visible('en'), ['English only']);
+  // Unchecked and failed songs may still have lyrics.
+  assert.deepEqual(visible('none'), ['no lyrics']);
+  assert.deepEqual(
+    visible(null),
+    cases.map((item) => item.name),
+  );
+});
+
+test('a song count says when the filters leave some out', () => {
+  assert.equal(songCountLabel(12, 12), '12 songs');
+  assert.equal(songCountLabel(9, 12), '9 of 12 songs');
+  assert.equal(songCountLabel(1, 1), '1 song');
+  assert.equal(songCountLabel(0, 1), '0 of 1 song');
 });
 
 test('translation updates leave the songs the visibility consumers subscribe to untouched', () => {
@@ -164,11 +160,11 @@ test('translation updates leave the songs the visibility consumers subscribe to 
   assert.notEqual(libraryStore.getState().songs, before.songs);
 });
 
-test("an artist's hidden count covers the songs on the artist's own albums, whoever each track credits", () => {
+test("an artist page counts the visible songs on the artist's own albums, whoever each track credits", () => {
   const unsynced = { ...songs[0]!, lyricsStatus: 'none' as const };
   const page = artistPage(
     'ar1',
-    { hideUnsynced: true, language: null },
+    { language: null },
     {
       songs: [
         // A compilation by ar1 whose tracks credit other artists: listed on ar1's page, so counted there.
@@ -188,23 +184,5 @@ test("an artist's hidden count covers the songs on the artist's own albums, whoe
     page.albums.map((album) => album.id),
     ['compilation'],
   );
-  assert.equal(page.albumCounts.get('compilation'), 1);
-  assert.equal(page.hiddenCount, 2);
-});
-
-test('offline, a playlist hidden by a download that lost its synced lyrics counts as hidden', () => {
-  const done = { status: 'done' as const, createdAt: 1, updatedAt: 1 };
-  // s0 is downloaded, s1 isn't; a later lyrics rescan finds no synced lyrics for s0.
-  downloadStore.setState({ entries: { s0: done } });
-  libraryStore.getState().setLyricsResult('s0', 'none');
-  const filters: LibraryFilters = { hideUnsynced: true, language: 'ja', downloadedOnly: true };
-  const playlist = libraryStore.getState().songs.filter((song) => song.id === 's0' || song.id === 's1');
-  assert.equal(getVisibleSongs(playlist, filters).length, 0, 'the playlist drops out of the list');
-  assert.equal(isPlaylistHidden(playlist, filters), true, 'so the Show row counts it');
-  // Showing lyric-hidden songs brings it back, so the row has something to offer.
-  assert.equal(getVisibleSongs(playlist, { ...filters, hideUnsynced: false, language: null }).length, 1);
-  // A playlist with no downloads is hidden by offline mode, not by lyrics, so it doesn't count.
-  const notDownloaded = libraryStore.getState().songs.filter((song) => song.id === 's1');
-  assert.equal(isPlaylistHidden(notDownloaded, filters), false);
-  assert.equal(isPlaylistHidden([], filters), false);
+  assert.equal(page.albumCounts.get('compilation'), 3);
 });
