@@ -21,13 +21,7 @@ import {
   getLyrics,
   libraryStore,
 } from '../src/store/libraryStore';
-import {
-  getRecentlyAdded,
-  getVisibleLibrary,
-  getVisibleSongs,
-  hasJapaneseLyrics,
-  isHiddenSong,
-} from '../src/data/libraryVisibility';
+import { getRecentlyAdded, getVisibleLibrary, getVisibleSongs, hasJapaneseLyrics } from '../src/data/libraryVisibility';
 import type { RunEnd } from '../src/types/domain';
 
 /** Run-end summaries carry a wall-clock `at`; compare the rest. */
@@ -339,7 +333,6 @@ test('artists group their albums and account for the entire library', () => {
 });
 
 test('a no-lyrics song starts safely in listen and quiz modes with working transport', () => {
-  settingsStore.getState().toggleHideSongsWithoutSyncedLyrics();
   settingsStore.setState({ libraryLanguage: null });
   const song = songs.find((song) => song.lyricsStatus !== 'synced')!;
   for (const quiz of [false, true]) {
@@ -368,55 +361,55 @@ test('a no-lyrics song starts safely in listen and quiz modes with working trans
   }
 });
 
-test('visible songs, albums and artists follow the setting and cascade from synced lyrics', () => {
-  const all = getVisibleLibrary({ hideUnsynced: false, language: null });
+test('visible songs, albums and artists follow the language and cascade from synced lyrics', () => {
+  const all = getVisibleLibrary({ language: null });
   assert.deepEqual(all, { songs, albums, artists });
-  const visible = getVisibleLibrary({ hideUnsynced: true, language: null });
+  const visible = getVisibleLibrary({ language: 'ja' });
   assert.equal(visible.songs.length, 6);
   assert.ok(visible.songs.every((song) => song.lyricsStatus === 'synced' && getLyrics(song.id).lines.length));
   assert.equal(visible.albums.length, 6);
   assert.equal(visible.artists.length, 3);
-  assert.equal(getVisibleSongs(getAlbumSongs('dawn'), { hideUnsynced: true, language: null }).length, 1);
-  assert.equal(getVisibleSongs(getAlbumSongs('dawn'), { hideUnsynced: false, language: null }).length, 4);
+  assert.equal(getVisibleSongs(getAlbumSongs('dawn'), { language: 'ja' }).length, 1);
+  assert.equal(getVisibleSongs(getAlbumSongs('dawn'), { language: null }).length, 4);
   // The only deep-sea album loses synced lyrics, hiding its artist as well.
   const source = {
     songs: songs.map((song) => (song.id === 'rain' ? { ...song, lyricsStatus: 'none' as const } : song)),
     albums,
     artists,
   };
-  const hidden = getVisibleLibrary({ hideUnsynced: true, language: null }, source);
+  const hidden = getVisibleLibrary({ language: 'ja' }, source);
   assert.ok(!hidden.albums.some((album) => album.id === 'rain'));
   assert.ok(!hidden.artists.some((artist) => artist.id === 'deep-sea'));
   assert.equal(hidden.artists.length, 2);
-  assert.equal(getVisibleLibrary({ hideUnsynced: false, language: null }, source).albums.length, albums.length);
-  assert.equal(getVisibleLibrary({ hideUnsynced: false, language: null }, source).artists.length, artists.length);
+  assert.equal(getVisibleLibrary({ language: null }, source).albums.length, albums.length);
+  assert.equal(getVisibleLibrary({ language: null }, source).artists.length, artists.length);
   // A mixed artist stays visible when one of its albums is hidden.
   source.songs = source.songs.map((song) => (song.id === 'dawn' ? { ...song, lyricsStatus: 'none' as const } : song));
-  const mixed = getVisibleLibrary({ hideUnsynced: true, language: null }, source);
+  const mixed = getVisibleLibrary({ language: 'ja' }, source);
   assert.ok(!mixed.albums.some((album) => album.id === 'dawn'));
   assert.ok(mixed.artists.some((artist) => artist.id === 'minami'));
-  assert.deepEqual(getVisibleLibrary({ hideUnsynced: true, language: null }, { songs: [], albums: [], artists: [] }), {
+  assert.deepEqual(getVisibleLibrary({ language: 'ja' }, { songs: [], albums: [], artists: [] }), {
     songs: [],
     albums: [],
     artists: [],
   });
 });
 
-test('albums and artists with only unsynced songs appear only when unsynced songs are shown', () => {
-  assert.ok(getVisibleLibrary({ hideUnsynced: false, language: null }).albums.some((album) => album.id === 'tide'));
-  assert.ok(getVisibleLibrary({ hideUnsynced: false, language: null }).artists.some((artist) => artist.id === 'nagi'));
-  assert.ok(!getVisibleLibrary({ hideUnsynced: true, language: null }).albums.some((album) => album.id === 'tide'));
-  assert.ok(!getVisibleLibrary({ hideUnsynced: true, language: null }).artists.some((artist) => artist.id === 'nagi'));
+test('albums and artists with only unsynced songs appear only under All songs', () => {
+  assert.ok(getVisibleLibrary({ language: null }).albums.some((album) => album.id === 'tide'));
+  assert.ok(getVisibleLibrary({ language: null }).artists.some((artist) => artist.id === 'nagi'));
+  assert.ok(!getVisibleLibrary({ language: 'ja' }).albums.some((album) => album.id === 'tide'));
+  assert.ok(!getVisibleLibrary({ language: 'ja' }).artists.some((artist) => artist.id === 'nagi'));
 });
 
 test('Recently added leaves out hidden songs and lists the newest first', () => {
   const recent = [songs[6]!, firstSong, songs[7]!, songs[1]!];
   assert.deepEqual(
-    getRecentlyAdded({ hideUnsynced: true, language: null }, 3, recent).map((song) => song.id),
+    getRecentlyAdded({ language: 'ja' }, 3, recent).map((song) => song.id),
     ['dawn', 'glass'],
   );
   assert.deepEqual(
-    getRecentlyAdded({ hideUnsynced: false, language: null }, 3, recent).map((song) => song.id),
+    getRecentlyAdded({ language: null }, 3, recent).map((song) => song.id),
     ['dawn', 'glass', songs[6]!.id],
   );
   // Play times don't matter, and songs without an added time stay out.
@@ -426,40 +419,39 @@ test('Recently added leaves out hidden songs and lists the newest first', () => 
     { ...firstSong, id: 'undated', created: undefined, played: 5 },
   ];
   assert.deepEqual(
-    getRecentlyAdded({ hideUnsynced: false, language: null }, 3, mixed).map((song) => song.id),
+    getRecentlyAdded({ language: null }, 3, mixed).map((song) => song.id),
     ['new', 'old'],
   );
   // An album scanned in one go shares its added time, so it keeps track order.
   const album = [2, 1, 3].map((track) => ({ ...firstSong, id: `t${track}`, track, created: 5000 }));
   assert.deepEqual(
-    getRecentlyAdded({ hideUnsynced: false, language: null }, 3, album).map((song) => song.id),
+    getRecentlyAdded({ language: null }, 3, album).map((song) => song.id),
     ['t1', 't2', 't3'],
   );
 });
 
-test('search does not reveal a hidden-only match until hiding is turned off', () => {
+test('search does not reveal a hidden-only match until All songs is picked', () => {
   const song = songs.find((song) => song.lyricsStatus !== 'synced')!;
   const source = {
     songs: [song],
     albums: albums.filter((album) => album.id === song.albumId),
     artists: artists.filter((artist) => artist.id === song.artistId),
   };
-  assert.deepEqual(getVisibleLibrary({ hideUnsynced: true, language: null }, source), {
+  assert.deepEqual(getVisibleLibrary({ language: 'ja' }, source), {
     songs: [],
     albums: [],
     artists: [],
   });
-  assert.deepEqual(getVisibleLibrary({ hideUnsynced: false, language: null }, source), source);
+  assert.deepEqual(getVisibleLibrary({ language: null }, source), source);
 });
 
-test('the default-on filter preserves a current song hidden during playback', () => {
-  settingsStore.getState().toggleHideSongsWithoutSyncedLyrics();
+test('the default filter preserves a current song hidden during playback', () => {
   settingsStore.setState({ libraryLanguage: null });
   const hiddenSong = songs[6]!;
   appStore.getState().startSong(hiddenSong.id, ['summer', hiddenSong.id, 'dawn']);
   appStore.getState().setPlaying(false);
   const before = appStore.getState();
-  settingsStore.getState().toggleHideSongsWithoutSyncedLyrics();
+  settingsStore.setState({ libraryLanguage: 'ja' });
   assert.equal(appStore.getState().songId, hiddenSong.id);
   assert.equal(appStore.getState().playing, false);
   assert.equal(appStore.getState().run, before.run);
@@ -504,7 +496,6 @@ test('album Play and Shuffle build visible queues and skip songs hidden after st
   assert.equal(appStore.getState().songId, autoplay);
   appStore.getState().previousSong();
   assert.equal(appStore.getState().songId, 'dawn');
-  settingsStore.getState().toggleHideSongsWithoutSyncedLyrics();
   settingsStore.setState({ libraryLanguage: null });
   appStore.getState().startAlbum('dawn');
   assert.deepEqual(
@@ -513,14 +504,14 @@ test('album Play and Shuffle build visible queues and skip songs hidden after st
   );
   appStore.getState().nextSong();
   assert.equal(appStore.getState().songId, 'dawn-song-2');
-  settingsStore.getState().toggleHideSongsWithoutSyncedLyrics();
+  settingsStore.setState({ libraryLanguage: 'ja' });
   const next = appStore.getState().autoplay[0];
   appStore.getState().nextSong();
   assert.equal(appStore.getState().songId, next);
-  settingsStore.getState().toggleHideSongsWithoutSyncedLyrics();
+  settingsStore.setState({ libraryLanguage: null });
   appStore.getState().startAlbum('dawn', true);
   assert.deepEqual(appStore.getState().queue, ['dawn-song-2', 'dawn-song-3', 'dawn-song-4', 'dawn']);
-  settingsStore.getState().toggleHideSongsWithoutSyncedLyrics();
+  settingsStore.setState({ libraryLanguage: 'ja' });
   appStore.getState().nextSong();
   assert.equal(appStore.getState().songId, 'dawn');
   const before = appStore.getState();
@@ -610,7 +601,6 @@ test('learning state survives hydration while playback stays transient, and rese
   });
   settingsStore.setState({
     lastSyncAt: 1234,
-    hideSongsWithoutSyncedLyrics: false,
     libraryLanguage: null,
     showTranslations: true,
     translationPrompted: true,
@@ -635,11 +625,9 @@ test('learning state survives hydration while playback stays transient, and rese
   assert.equal(settingsStore.getState().translationPrompted, true);
   // The fixture's song isn't in its (empty) queue, so the saved queue is invalid and playback starts empty.
   assert.equal(appStore.getState().songId, null);
-  assert.equal(settingsStore.getState().hideSongsWithoutSyncedLyrics, false);
   assert.equal(settingsStore.getState().libraryLanguage, null);
   await resetAppState();
   assert.equal(settingsStore.getState().libraryLanguage, 'ja');
-  assert.equal(settingsStore.getState().hideSongsWithoutSyncedLyrics, true);
   assert.equal(values.has('learning-state'), false);
   assert.equal(values.has('settings'), false);
   assert.deepEqual(appStore.getState().reviewList, []);
@@ -1670,13 +1658,11 @@ test('Japanese visibility requires a Japanese line in scanned synced lyrics', ()
   });
   assert.equal(hasJapaneseLyrics(japanese.id), true);
   for (const song of [english, missing, unchecked, unsynced]) assert.equal(hasJapaneseLyrics(song.id), false);
-  // Without synced lyrics a song's language is unknown, so only the synced filter hides it.
-  for (const song of [english, missing, unchecked, unsynced])
-    assert.equal(isHiddenSong(song, { hideUnsynced: false, language: 'ja' }), song.lyricsStatus === 'synced', song.id);
-  assert.deepEqual(getVisibleSongs(source, { hideUnsynced: false, language: null }), source);
-  assert.deepEqual(getVisibleSongs(source, { hideUnsynced: true, language: null }), [english, japanese, missing]);
-  assert.deepEqual(getVisibleSongs(source, { hideUnsynced: false, language: 'ja' }), [japanese, unchecked, unsynced]);
-  const filters = { hideUnsynced: true, language: 'ja' as const };
+  assert.deepEqual(getVisibleSongs(source, { language: null }), source);
+  assert.deepEqual(getVisibleSongs(source, { language: 'en' }), [english]);
+  // Only a finished check that found nothing counts as no lyrics; an unchecked song waits.
+  assert.deepEqual(getVisibleSongs(source, { language: 'none' }), [unsynced]);
+  const filters = { language: 'ja' as const };
   assert.deepEqual(getVisibleSongs(source, filters), [japanese]);
   assert.deepEqual(getVisibleLibrary(filters).songs, [japanese]);
   assert.deepEqual(getRecentlyAdded(filters, 6, source), [japanese]);
@@ -1705,7 +1691,6 @@ test('Japanese filtering skips non-Japanese songs in library and album queues', 
     ),
   });
   assert.equal(settingsStore.getState().libraryLanguage, 'ja');
-  settingsStore.setState({ hideSongsWithoutSyncedLyrics: false });
   for (const queue of [[first.id], source.map((song) => song.id)]) {
     appStore.getState().startSong(first.id);
     appStore.setState({ queue, queueIndex: 0 });
@@ -1741,7 +1726,6 @@ test('legacy saved state defaults the language to Japanese, and an old Japanese 
     hydrateSettings({ getItem: () => JSON.stringify({ state, version: 0 }), setItem() {}, removeItem() {} });
   await hydrate({ hideSongsWithoutSyncedLyrics: false });
   assert.equal(settingsStore.getState().libraryLanguage, 'ja');
-  assert.equal(settingsStore.getState().hideSongsWithoutSyncedLyrics, false);
   await hydrate({ hideSongsWithoutJapanese: true });
   assert.equal(settingsStore.getState().libraryLanguage, 'ja');
   await hydrate({ hideSongsWithoutJapanese: false });
@@ -1781,7 +1765,6 @@ test('settings seed once from the pre-split learning blob, and stay out of the l
   assert.deepEqual(settings.lineByLineSongIds, ['dawn']);
   assert.equal(settings.translationPrompted, true);
   assert.equal(settings.libraryLanguage, null);
-  assert.equal(settings.hideSongsWithoutSyncedLyrics, true);
   assert.equal(settings.lastSyncAt, 1234);
   assert.equal(settings.analysisServerUrl, 'https://legacy.test');
   const seeded = (JSON.parse(values.get('settings')!) as { state: Record<string, unknown> }).state;

@@ -95,7 +95,7 @@ export const SongRow = memo(function SongRow({
   const openPlayer = useOpenPlayer();
   const target = { kind: 'song', id: song.id, position: menuPosition } as const;
   const longPress = useLongPress((element) => openMenuFrom(element, target));
-  const hideUnsynced = settingsStore((state) => state.hideSongsWithoutSyncedLyrics);
+  const allSongs = settingsStore((state) => state.libraryLanguage === null);
   const perfect = appStore((state) => !!state.perfectRuns[song.id]);
   const desktop = useIsDesktop();
   // null unless this row's song is the current one, so other rows don't re-render on play and pause. A review clip
@@ -150,7 +150,7 @@ export const SongRow = memo(function SongRow({
             >
               {song.title}
             </Label>
-            {!hideUnsynced && song.lyricsStatus !== 'synced' && (
+            {allSongs && song.lyricsStatus !== 'synced' && (
               <Icon name="micOff" color={colors.muted} size={16} label="No synced lyrics" />
             )}
           </span>

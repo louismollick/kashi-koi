@@ -1,4 +1,4 @@
-import { getVisibleSongs, hiddenSongCount, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
+import { getVisibleSongs, songCountLabel, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
 import { appStore } from '@kashi-koi/core/store/appStore';
 import { getPlaylistSongs, libraryStore } from '@kashi-koi/core/store/libraryStore';
 import { createFileRoute } from '@tanstack/react-router';
@@ -6,7 +6,6 @@ import { useMemo } from 'react';
 import { Cover } from '@/components/Cover';
 import { DetailHeader } from '@/components/DetailHeader';
 import { ScreenHeader } from '@/components/Header';
-import { HiddenSongsRow } from '@/components/HiddenSongsRow';
 import { PlayButtons } from '@/components/PlayButtons';
 import { Screen } from '@/components/Screen';
 import { SongRow, songRowHeight } from '@/components/SongRow';
@@ -25,13 +24,13 @@ function PlaylistDetailScreen() {
   const filters = useLibraryFilters();
   // Visibility reads each song's lyrics, which only change with `songs`; `queue` stays stable so the memoized rows don't re-render.
   // biome-ignore lint/correctness/useExhaustiveDependencies: songs invalidates the playlist's tracks, which are read from the store
-  const { tracks, queue, hiddenCount, minutes } = useMemo(() => {
+  const { tracks, queue, total, minutes } = useMemo(() => {
     const allTracks = playlist ? getPlaylistSongs(playlist.id) : [],
       tracks = getVisibleSongs(allTracks, filters);
     return {
       tracks,
       queue: tracks.map((song) => song.id),
-      hiddenCount: hiddenSongCount(allTracks, filters),
+      total: allTracks.length,
       minutes: Math.round(tracks.reduce((total, song) => total + song.duration, 0) / 60),
     };
   }, [playlist, songs, filters]);
@@ -50,7 +49,7 @@ function PlaylistDetailScreen() {
           <div className="flex flex-col gap-1">
             <Label className="block text-[22px] leading-7 font-bold">{playlist.name}</Label>
             <Label muted className="block text-[13px]">
-              {tracks.length} {tracks.length === 1 ? 'song' : 'songs'} · {minutes} min
+              {songCountLabel(tracks.length, total)} · {minutes} min
             </Label>
           </div>
           <PlayButtons
@@ -68,7 +67,6 @@ function PlaylistDetailScreen() {
               <SongRow song={song} number={index + 1} queue={queue} queueIndex={index} from={`playlist:${id}`} />
             )}
           />
-          <HiddenSongsRow count={hiddenCount} album />
         </div>
       </div>
     </Screen>

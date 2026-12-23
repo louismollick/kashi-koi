@@ -15,7 +15,6 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { z } from 'zod';
 import { BrowseRow, browseRowHeight } from '@/components/BrowseRow';
-import { HiddenSongsRow } from '@/components/HiddenSongsRow';
 import { HomeShelves } from '@/components/HomeShelves';
 import { Icon } from '@/components/Icon';
 import { PixelFrame } from '@/components/PixelFrame';
@@ -31,13 +30,6 @@ const kindLabels: Record<BrowseKind, string> = {
   artists: 'Artists',
   songs: 'Songs',
   playlists: 'Playlists',
-};
-const kindNouns: Record<BrowseKind, string> = {
-  all: 'matches',
-  albums: 'albums',
-  artists: 'artists',
-  songs: 'songs',
-  playlists: 'playlists',
 };
 const sortOptions = browseSorts.map((value) => ({ value, label: browseSortLabels[value] }));
 
@@ -86,10 +78,8 @@ function LibraryScreen() {
   const { kind, sort, seed, genre, q: query } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const desktop = useIsDesktop();
-  const progress = libraryStore((state) => state.progress),
-    error = libraryStore((state) => state.error),
-    synced = libraryStore((state) => state.songs.length > 0);
-  const { items, genres, hidden } = useLibraryBrowse({ query, kind, sort, seed, genre: genre || null });
+  const error = libraryStore((state) => state.error);
+  const { items, genres, loading, empty } = useLibraryBrowse({ query, kind, sort, seed, genre: genre || null });
   const language = settingsStore((state) => state.libraryLanguage);
   // Playing a song queues the songs as listed.
   const queue = useMemo(() => items.flatMap((item) => (item.kind === 'song' ? [item.id] : [])), [items]);
@@ -115,7 +105,6 @@ function LibraryScreen() {
   );
   const setSearch = (next: Partial<z.infer<typeof search>>) =>
     navigate({ search: (previous) => ({ ...previous, ...next }), replace: true });
-  const hiddenKind = kind === 'playlists' ? 'playlists' : 'songs';
   // Picking Shuffled, or tapping the shuffle button (even when already shuffled), deals a new random order.
   const changeSort = (value: BrowseSort) =>
     setSearch({ sort: value, seed: value === 'shuffle' ? newShuffleSeed() : undefined });
@@ -132,28 +121,26 @@ function LibraryScreen() {
       onPress={() => changeSort('shuffle')}
     />
   );
-  // While a sync or lyrics scan runs, an empty unfiltered list is still loading: the lyric filters hide songs
-  // until their lyrics are checked.
-  const empty =
-    progress && !query && !genre ? (
-      <span className="flex items-center gap-[10px] py-4">
-        <PixelSpinner color={colors.lavender} />
-        <Label muted>Loading your library</Label>
-      </span>
-    ) : genre ? (
-      <span className="flex flex-col items-start gap-[10px] py-4">
-        <Label style={{ color: colors.dim }}>
-          No {kindNouns[kind]} in {genre}
-        </Label>
-        <PixelButton size={18} onPress={() => setSearch({ genre: '' })}>
-          All genres
+  const emptyList = loading ? (
+    <span className="flex items-center gap-[10px] py-4">
+      <PixelSpinner color={colors.lavender} />
+      <Label muted>Loading your library</Label>
+    </span>
+  ) : (
+    <span className="flex flex-col items-start gap-[10px] py-4">
+      <Label style={{ color: colors.dim }}>{empty.text}</Label>
+      {empty.clear && (
+        <PixelButton
+          size={18}
+          onPress={() =>
+            empty.clear === 'genre' ? setSearch({ genre: '' }) : settingsStore.getState().setLibraryLanguage(null)
+          }
+        >
+          {empty.clear === 'genre' ? 'All genres' : 'All songs'}
         </PixelButton>
-      </span>
-    ) : (
-      <Label className="block py-4" style={{ color: colors.dim }}>
-        {query ? 'No matches' : kind === 'playlists' ? 'No playlists' : 'No visible songs'}
-      </Label>
-    );
+      )}
+    </span>
+  );
   return (
     <Screen>
       {!desktop && (
@@ -210,20 +197,13 @@ function LibraryScreen() {
         </div>
       )}
       <div className="px-[14px] pt-1 pb-4">
-        {progress && synced && (
-          <Label className="block py-2 text-sm" style={{ color: colors.dim }}>
-            {progress.kind === 'sync' ? 'Syncing library' : 'Checking lyrics'}… {progress.completed.toLocaleString()} /{' '}
-            {progress.total.toLocaleString()}
-          </Label>
-        )}
         {error && (
           <Label className="block py-2 text-sm" style={{ color: colors.red }}>
             {error}
           </Label>
         )}
-        <HiddenSongsRow count={hidden} kind={hiddenKind} />
         {items.length === 0 ? (
-          empty
+          emptyList
         ) : (
           <VirtualList
             items={items}

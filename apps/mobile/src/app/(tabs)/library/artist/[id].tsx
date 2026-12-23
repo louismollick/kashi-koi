@@ -6,7 +6,6 @@ import { syncedIds, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibi
 import { artistPage } from '@kashi-koi/core/data/libraryBrowse';
 import { appStore } from '@kashi-koi/core/store/appStore';
 import { AlbumTile } from '@/components/AlbumTile';
-import { HiddenSongsRow } from '@/components/HiddenSongsRow';
 import { Cover } from '@/components/Cover';
 import { DownloadButton } from '@/components/DownloadButton';
 import { PlayButtons } from '@/components/PlayButtons';
@@ -26,7 +25,6 @@ export default function ArtistDetailScreen() {
     albums: artistAlbums,
     albumCounts,
     synced,
-    hiddenCount,
   } = useMemo(
     () => ({ ...artistPage(id, filters, { songs, albums }), synced: syncedIds(songs) }),
     [id, songs, albums, filters],
@@ -55,7 +53,7 @@ export default function ArtistDetailScreen() {
             album={item}
             size={size}
             count={albumCounts.get(item.id) ?? 0}
-            noLyrics={!filters.hideUnsynced && !synced.albums.has(item.id)}
+            noLyrics={filters.language === null && !synced.albums.has(item.id)}
           />
         )}
         ListHeaderComponent={
@@ -75,7 +73,6 @@ export default function ArtistDetailScreen() {
             <SectionHeader title="Albums" />
           </View>
         }
-        ListFooterComponent={<HiddenSongsRow count={hiddenCount} />}
       />
     </View>
   );

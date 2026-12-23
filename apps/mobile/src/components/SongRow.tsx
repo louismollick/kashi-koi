@@ -46,7 +46,7 @@ export const SongRow = memo(function SongRow({
   from?: RecentSource;
 }) {
   const router = useRouter();
-  const hideUnsynced = settingsStore((state) => state.hideSongsWithoutSyncedLyrics),
+  const allSongs = settingsStore((state) => state.libraryLanguage === null),
     downloaded = useIsDownloaded(song.id),
     perfect = appStore((state) => !!state.perfectRuns[song.id]);
   return (
@@ -75,7 +75,7 @@ export const SongRow = memo(function SongRow({
           <Label numberOfLines={1} style={{ fontSize: 15, lineHeight: 19, flexShrink: 1 }}>
             {song.title}
           </Label>
-          {!hideUnsynced && !(song.lyricsStatus === 'synced') && (
+          {allSongs && song.lyricsStatus !== 'synced' && (
             <Icon name="micOff" color={colors.muted} size={16} accessibilityLabel="No synced lyrics" />
           )}
           {downloaded && <Icon name="downloaded" color={colors.green} size={14} accessibilityLabel="Downloaded" />}

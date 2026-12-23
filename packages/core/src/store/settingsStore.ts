@@ -1,15 +1,14 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
-import type { SongLanguage } from '../lyrics/language';
+import type { LibraryLanguage } from '../lyrics/language';
 import { changeAwareStorage } from './persistStorage';
 
 /** User settings, plus the analysis login. Imports no app modules, so anything may read it. */
 type SettingsState = {
   /** Limits the app to downloaded songs and stops network work. Use `setOfflineMode` in navidrome/sync to also cancel running work. */
   offlineMode: boolean;
-  hideSongsWithoutSyncedLyrics: boolean;
-  /** The only language browsing, Home, search and queues show, picked in the Library. Null shows every language. */
-  libraryLanguage: SongLanguage | null;
+  /** The only songs browsing, Home, search and queues show, picked in the Library. Null shows every song. */
+  libraryLanguage: LibraryLanguage | null;
   /** Seconds to answer a stop; null waits forever. */
   answerTime: AnswerTime;
   /** Audio speed for songs and clips, pitch kept. Lyrics follow the audio position, so they stay in sync. */
@@ -37,8 +36,7 @@ type SettingsState = {
   toggleTranslations: () => void;
   /** Choose the song analysis (true) or line-by-line translations (false) for one song's listen mode. */
   setListenAnalysisEnabled: (songId: string, enabled: boolean) => void;
-  toggleHideSongsWithoutSyncedLyrics: () => void;
-  setLibraryLanguage: (language: SongLanguage | null) => void;
+  setLibraryLanguage: (language: LibraryLanguage | null) => void;
 };
 
 /** Answer-time presets in seconds: null waits for an answer, 0 never stops the song (an unanswered sentence is a miss). */
@@ -49,7 +47,6 @@ const playbackRatePresets = [1, 0.75, 0.5];
 /** The fields that survive a restart. */
 const persistedSettings = (state: SettingsState) => ({
   offlineMode: state.offlineMode,
-  hideSongsWithoutSyncedLyrics: state.hideSongsWithoutSyncedLyrics,
   libraryLanguage: state.libraryLanguage,
   answerTime: state.answerTime,
   playbackRate: state.playbackRate,
@@ -69,7 +66,6 @@ export const settingsStore = create<SettingsState>()(
   persist(
     (set, get) => ({
       offlineMode: false,
-      hideSongsWithoutSyncedLyrics: true,
       libraryLanguage: 'ja',
       answerTime: null,
       playbackRate: 1,
@@ -102,8 +98,6 @@ export const settingsStore = create<SettingsState>()(
             ? state.lineByLineSongIds.filter((id) => id !== songId)
             : [...new Set([...state.lineByLineSongIds, songId])],
         })),
-      toggleHideSongsWithoutSyncedLyrics: () =>
-        set((state) => ({ hideSongsWithoutSyncedLyrics: !state.hideSongsWithoutSyncedLyrics })),
       setLibraryLanguage: (libraryLanguage) => set({ libraryLanguage }),
     }),
     {
@@ -111,7 +105,7 @@ export const settingsStore = create<SettingsState>()(
       skipHydration: true,
       storage: createJSONStorage(() => ({ getItem: () => null, setItem() {}, removeItem() {} })),
       partialize: persistedSettings,
-      // Version 1 replaced the "Hide songs without Japanese" toggle with the Library's language: off shows every language.
+      // Version 1 replaced the "Hide songs without Japanese" toggle with the Library's language: off shows every song.
       version: 1,
       migrate: (persisted, version) => {
         const { hideSongsWithoutJapanese, ...state } = persisted as Record<string, unknown>;

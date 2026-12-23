@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { browseLibrary, genreCounts, playedNotPerfect, type BrowseSource } from '../src/data/libraryBrowse';
+import {
+  browseLibrary,
+  emptyBrowse,
+  genreCounts,
+  playedNotPerfect,
+  type BrowseSource,
+} from '../src/data/libraryBrowse';
 import { withSentences } from '../src/lyrics/sentences';
 import type { Album, Artist, Playlist, Song, SongLyrics } from '../src/types/domain';
 
@@ -142,4 +148,21 @@ test('The Playlists list shows mixes beside playlists, sorted and filtered like 
     { kind: 'mix', id: 'genre:Pop', mix, count: 1 },
   ]);
   assert.deepEqual(browse('recents', 'J-Rock'), ['playlist:p1'], 'no J-Rock song in the mix');
+});
+
+test('an empty list names the filter behind it and offers to clear it, genre first', () => {
+  const empty = { query: '', kind: 'all', genre: null, language: 'ja' } as const;
+  assert.deepEqual(emptyBrowse({ ...empty, query: 'blinding' }), { text: 'No matches in Japanese', clear: 'language' });
+  assert.deepEqual(emptyBrowse({ ...empty, kind: 'albums', language: 'ko' }), {
+    text: 'No albums in Korean',
+    clear: 'language',
+  });
+  assert.deepEqual(emptyBrowse({ ...empty, language: 'none' }), { text: 'No songs without lyrics', clear: 'language' });
+  assert.deepEqual(emptyBrowse({ ...empty, language: 'other' }), {
+    text: 'No songs in other languages',
+    clear: 'language',
+  });
+  assert.deepEqual(emptyBrowse({ ...empty, genre: 'Rock' }), { text: 'No matches in Rock', clear: 'genre' });
+  // Nothing narrows the list, so there is nothing to clear.
+  assert.deepEqual(emptyBrowse({ ...empty, query: 'blinding', language: null }), { text: 'No matches' });
 });

@@ -2,13 +2,12 @@ import { useMemo } from 'react';
 import { FlatList, View, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { getPlaylistSongs, libraryStore } from '@kashi-koi/core/store/libraryStore';
-import { getVisibleSongs, hiddenSongCount, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
+import { getVisibleSongs, songCountLabel, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
 import { appStore } from '@kashi-koi/core/store/appStore';
 import { Cover } from '@/components/Cover';
 import { ScreenHeader } from '@/components/Header';
 import { PlayButtons } from '@/components/PlayButtons';
 import { SongRow } from '@/components/SongRow';
-import { HiddenSongsRow } from '@/components/HiddenSongsRow';
 import { Label, styles } from '@/components/ui';
 
 /** A Navidrome playlist: artwork, Play/Shuffle, and its visible songs in playlist order. */
@@ -19,13 +18,13 @@ export default function PlaylistDetailScreen() {
   const playlist = libraryStore((state) => state.playlists.find((playlist) => playlist.id === id));
   const filters = useLibraryFilters();
   // Visibility reads each song's lyrics, which only change with `songs`; `queue` stays stable so the memoized rows don't re-render.
-  const { tracks, queue, hiddenCount, minutes } = useMemo(() => {
+  const { tracks, queue, total, minutes } = useMemo(() => {
     const allTracks = playlist ? getPlaylistSongs(playlist.id) : [],
       tracks = getVisibleSongs(allTracks, filters);
     return {
       tracks,
       queue: tracks.map((song) => song.id),
-      hiddenCount: hiddenSongCount(allTracks, filters),
+      total: allTracks.length,
       minutes: Math.round(tracks.reduce((total, song) => total + song.duration, 0) / 60),
     };
   }, [playlist, songs, filters]);
@@ -57,7 +56,7 @@ export default function PlaylistDetailScreen() {
             <View style={{ gap: 4 }}>
               <Label style={styles.title}>{playlist.name}</Label>
               <Label muted style={{ fontSize: 13 }}>
-                {tracks.length} {tracks.length === 1 ? 'song' : 'songs'} · {minutes} min
+                {songCountLabel(tracks.length, total)} · {minutes} min
               </Label>
             </View>
             <PlayButtons
@@ -67,7 +66,6 @@ export default function PlaylistDetailScreen() {
             />
           </View>
         }
-        ListFooterComponent={<HiddenSongsRow count={hiddenCount} album />}
       />
     </View>
   );

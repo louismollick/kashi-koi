@@ -18,7 +18,6 @@ import {
 } from '@kashi-koi/core/data/libraryBrowse';
 import { PixelFrame } from '@/components/PixelFrame';
 import { BrowseRow } from '@/components/BrowseRow';
-import { HiddenSongsRow } from '@/components/HiddenSongsRow';
 import { Icon } from '@/components/Icon';
 import { PixelSpinner } from '@/components/PixelSpinner';
 import { Dropdown, IconButton, Label, PixelButton, styles } from '@/components/ui';
@@ -29,13 +28,6 @@ const kindLabels: Record<BrowseKind, string> = {
   artists: 'Artists',
   songs: 'Songs',
   playlists: 'Playlists',
-};
-const kindNouns: Record<BrowseKind, string> = {
-  all: 'matches',
-  albums: 'albums',
-  artists: 'artists',
-  songs: 'songs',
-  playlists: 'playlists',
 };
 const sortOptions = browseSorts.map((value) => ({ value, label: browseSortLabels[value] }));
 
@@ -61,10 +53,8 @@ export default function LibraryScreen() {
     setGenre('');
     setQuery('');
   }, [params.at, params.kind, params.sort]);
-  const progress = libraryStore((state) => state.progress),
-    error = libraryStore((state) => state.error),
-    synced = libraryStore((state) => state.songs.length > 0);
-  const { items, genres, hidden } = useLibraryBrowse({ query, kind, sort, seed, genre: genre || null });
+  const error = libraryStore((state) => state.error);
+  const { items, genres, loading, empty } = useLibraryBrowse({ query, kind, sort, seed, genre: genre || null });
   const language = settingsStore((state) => state.libraryLanguage);
   const changeSort = (value: BrowseSort) => {
     if (value === 'shuffle') setSeed(newShuffleSeed());
@@ -81,28 +71,24 @@ export default function LibraryScreen() {
     ],
     [genres, genre],
   );
-  // While a sync or lyrics scan runs, an empty unfiltered list is still loading: the lyric filters hide songs
-  // until their lyrics are checked.
-  const empty =
-    progress && !query && !genre ? (
-      <View style={[styles.row, { paddingVertical: 16 }]}>
-        <PixelSpinner />
-        <Label muted>Loading your library</Label>
-      </View>
-    ) : genre ? (
-      <View style={{ alignItems: 'flex-start', gap: 10, paddingVertical: 16 }}>
-        <Label style={{ color: colors.dim }}>
-          No {kindNouns[kind]} in {genre}
-        </Label>
-        <PixelButton size={18} onPress={() => setGenre('')}>
-          All genres
+  const emptyList = loading ? (
+    <View style={[styles.row, { paddingVertical: 16 }]}>
+      <PixelSpinner />
+      <Label muted>Loading your library</Label>
+    </View>
+  ) : (
+    <View style={{ alignItems: 'flex-start', gap: 10, paddingVertical: 16 }}>
+      <Label style={{ color: colors.dim }}>{empty.text}</Label>
+      {empty.clear && (
+        <PixelButton
+          size={18}
+          onPress={() => (empty.clear === 'genre' ? setGenre('') : settingsStore.getState().setLibraryLanguage(null))}
+        >
+          {empty.clear === 'genre' ? 'All genres' : 'All songs'}
         </PixelButton>
-      </View>
-    ) : (
-      <Label style={{ color: colors.dim, paddingVertical: 16 }}>
-        {query ? 'No matches' : kind === 'playlists' ? 'No playlists' : 'No visible songs'}
-      </Label>
-    );
+      )}
+    </View>
+  );
   return (
     <View style={[styles.page, { paddingTop: insets.top + 4 }]}>
       <View style={{ paddingHorizontal: 14, paddingBottom: 10 }}>
@@ -177,18 +163,9 @@ export default function LibraryScreen() {
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 16 }}
         ListHeaderComponent={
-          <>
-            {progress && synced && (
-              <Label style={{ fontSize: 14, color: colors.dim, paddingVertical: 8 }}>
-                {progress.kind === 'sync' ? 'Syncing library' : 'Checking lyrics'}…{' '}
-                {progress.completed.toLocaleString()} / {progress.total.toLocaleString()}
-              </Label>
-            )}
-            {error && <Label style={{ fontSize: 14, color: colors.red, paddingVertical: 8 }}>{error}</Label>}
-            <HiddenSongsRow count={hidden} kind={kind === 'playlists' ? 'playlists' : 'songs'} />
-          </>
+          error ? <Label style={{ fontSize: 14, color: colors.red, paddingVertical: 8 }}>{error}</Label> : null
         }
-        ListEmptyComponent={empty}
+        ListEmptyComponent={emptyList}
         renderItem={({ item }) => <BrowseRow item={item} queue={queue} kinds={kind === 'all'} />}
       />
     </View>

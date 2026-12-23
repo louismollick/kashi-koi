@@ -31,7 +31,7 @@ import { hydrateSettings, settingsStore } from '../src/store/settingsStore';
 import { libraryStore, hasTranslations } from '../src/store/libraryStore';
 import { readyReviewSentences } from '../src/lyrics/review';
 import { sessionStore } from '../src/navidrome/session';
-import { getVisibleLibrary, getVisibleSongs, hiddenSongCount } from '../src/data/libraryVisibility';
+import { getVisibleLibrary, getVisibleSongs } from '../src/data/libraryVisibility';
 import { scanLyrics, syncLibrary } from '../src/navidrome/sync';
 import { analyzeSong, prioritizeAnalyses, setAnalysisRuntime } from '../src/analysis/fetcher';
 import { setBreakdownRuntime } from '../src/analysis/breakdowns';
@@ -97,7 +97,7 @@ test('eligibility uses synced Japanese lyrics for every target and album ownersh
       }),
     },
   });
-  settingsStore.setState({ hideSongsWithoutSyncedLyrics: false, libraryLanguage: null });
+  settingsStore.setState({ libraryLanguage: null });
   assert.deepEqual(eligibleSongs({ kind: 'song', id: 'dawn' }), [credited]);
   assert.equal(eligibleSongs({ kind: 'song', id: 'english' }).length, 0);
   assert.equal(eligibleSongs({ kind: 'song', id: 'missing' }).length, 0);
@@ -308,14 +308,14 @@ test('target removal keeps shared art until its last song is removed; library pr
   assert.deepEqual(downloadStore.getState().art, {});
 });
 
-test('offline visibility, lyric hidden counts, album queue steps and review readiness use only downloads', async () => {
+test('offline visibility, album queue steps and review readiness use only downloads', async () => {
   downloadStore.setState({
     root,
     entries: { dawn: { ...entry('done'), fileName: 'dawn.mp3' }, rain: { ...entry('done'), fileName: 'rain.mp3' } },
   });
   settingsStore.setState({ offlineMode: true });
   await cancelDownloads();
-  const filters = { hideUnsynced: false, language: null, downloadedOnly: true };
+  const filters = { language: null, downloadedOnly: true };
   assert.deepEqual(
     getVisibleSongs(songs, filters).map((song) => song.id),
     ['dawn', 'rain'],
@@ -329,13 +329,6 @@ test('offline visibility, lyric hidden counts, album queue steps and review read
     visible.artists.map((artist) => artist.id),
     ['minami', 'deep-sea'],
   );
-  assert.equal(hiddenSongCount(songs, filters), 0);
-  const noLyrics = { ...songs.find((song) => song.id === 'tide')! };
-  downloadStore.setState(({ entries }) => ({
-    entries: { ...entries, tide: { ...entry('done'), fileName: 'tide.mp3' } },
-  }));
-  assert.equal(hiddenSongCount([noLyrics], filters), 1);
-  assert.equal(hiddenSongCount(songs, filters), 1);
   const loaded: string[] = [],
     detach = setTransport({
       load: (song) => {

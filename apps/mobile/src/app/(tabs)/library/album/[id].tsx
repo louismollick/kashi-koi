@@ -3,14 +3,13 @@ import { Pressable, FlatList, View, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { colors } from '@/constants/theme';
 import { getAlbum, getAlbumSongs, libraryStore } from '@kashi-koi/core/store/libraryStore';
-import { getVisibleSongs, hiddenSongCount, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
+import { getVisibleSongs, songCountLabel, useLibraryFilters } from '@kashi-koi/core/data/libraryVisibility';
 import { appStore } from '@kashi-koi/core/store/appStore';
 import { Cover } from '@/components/Cover';
 import { DownloadButton } from '@/components/DownloadButton';
 import { ScreenHeader } from '@/components/Header';
 import { PlayButtons } from '@/components/PlayButtons';
 import { SongRow } from '@/components/SongRow';
-import { HiddenSongsRow } from '@/components/HiddenSongsRow';
 import { Label, styles } from '@/components/ui';
 
 /** Album artwork, metadata, Play/Shuffle, and its ordered songs. */
@@ -22,13 +21,13 @@ export default function AlbumDetailScreen() {
   const filters = useLibraryFilters();
   const album = getAlbum(id);
   // Visibility reads each song's lyrics, which only change with `songs`; `queue` stays stable so the memoized rows don't re-render.
-  const { tracks, queue, hiddenCount } = useMemo(() => {
+  const { tracks, queue, total } = useMemo(() => {
     const allTracks = album ? getAlbumSongs(album.id) : [],
       tracks = getVisibleSongs(allTracks, filters);
     return {
       tracks,
       queue: tracks.map((song) => song.id),
-      hiddenCount: hiddenSongCount(allTracks, filters),
+      total: allTracks.length,
     };
   }, [album, songs, filters]);
   if (!album)
@@ -64,7 +63,7 @@ export default function AlbumDetailScreen() {
                 <Label style={{ color: colors.lavender, fontSize: 16 }}>{album.artist}</Label>
               </Pressable>
               <Label muted style={{ fontSize: 13 }}>
-                {album.year} · {tracks.length} {tracks.length === 1 ? 'song' : 'songs'}
+                {album.year} · {songCountLabel(tracks.length, total)}
               </Label>
             </View>
             <PlayButtons
@@ -74,7 +73,6 @@ export default function AlbumDetailScreen() {
             />
           </View>
         }
-        ListFooterComponent={<HiddenSongsRow count={hiddenCount} album />}
       />
     </View>
   );

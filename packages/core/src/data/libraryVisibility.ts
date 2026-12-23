@@ -1,25 +1,21 @@
 import { useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { downloadStore, isDownloaded } from '../downloads/store';
-import type { SongLanguage } from '../lyrics/language';
+import type { LibraryLanguage } from '../lyrics/language';
 import { libraryStore } from '../store/libraryStore';
 import { settingsStore } from '../store/settingsStore';
 import type { Album, Artist, Song } from '../types/domain';
 
 export type LibraryFilters = {
-  hideUnsynced: boolean;
-  /** Show only synced songs in this language; null shows every language. */
-  language: SongLanguage | null;
+  /** Show only songs with synced lyrics in this language, or only songs without any (`none`). Null shows every song. */
+  language: LibraryLanguage | null;
   downloadedOnly?: boolean;
-  /** Count lyric-hidden songs against the downloaded set without counting unavailable songs. */
-  countHiddenOnly?: boolean;
 };
 export const isSongAvailable = (songId: string) => !settingsStore.getState().offlineMode || isDownloaded(songId);
 
 /** Share the same filter mapping between queue actions and component selectors. */
 const filtersFromSettings = (state: ReturnType<typeof settingsStore.getState>): LibraryFilters => ({
   downloadedOnly: state.offlineMode,
-  hideUnsynced: state.hideSongsWithoutSyncedLyrics,
   language: state.libraryLanguage,
 });
 
@@ -46,26 +42,14 @@ export function songLanguage(songId: string) {
 }
 
 /**
- * Filters behind the "hidden" count: the active ones, or both (Japanese for the language) when showing everything so
- * the row can offer to hide again.
- */
-const countedFilters = (filters: LibraryFilters): LibraryFilters => ({
-  ...filters,
-  hideUnsynced: filters.hideUnsynced || filters.language === null,
-  language: filters.language ?? (filters.hideUnsynced ? null : 'ja'),
-  countHiddenOnly: true,
-});
-
-/**
- * Either enabled filter can hide a song, each on its own: the synced filter hides songs without synced lyrics, and the
- * language hides synced songs in another language. A song without synced lyrics has no language to judge, so only the
- * synced filter decides it.
+ * Whether the filters leave a song out. A language needs synced lyrics to judge, and "No lyrics" needs a finished
+ * check, so a song still waiting for its lyrics check shows only under All songs.
  */
 export function isHiddenSong(song: Song, filters: LibraryFilters) {
-  if ((filters.downloadedOnly ?? settingsStore.getState().offlineMode) && !isDownloaded(song.id))
-    return !filters.countHiddenOnly;
-  if (song.lyricsStatus !== 'synced') return filters.hideUnsynced;
-  return filters.language !== null && songLanguage(song.id) !== filters.language;
+  if ((filters.downloadedOnly ?? settingsStore.getState().offlineMode) && !isDownloaded(song.id)) return true;
+  if (filters.language === null) return false;
+  if (filters.language === 'none') return song.lyricsStatus !== 'none';
+  return song.lyricsStatus !== 'synced' || songLanguage(song.id) !== filters.language;
 }
 
 /** Use for browsing, Recently added and queue candidates in their existing order. */
@@ -73,22 +57,9 @@ export function getVisibleSongs(source: Song[], filters: LibraryFilters) {
   return source.filter((song) => !isHiddenSong(song, filters));
 }
 
-/** How many of `source` the lyric filters hide, for the "Show" row. In offline mode, missing downloads don't count. */
-export const hiddenSongCount = (source: Song[], filters: LibraryFilters) =>
-  source.length - getVisibleSongs(source, countedFilters(filters)).length;
-
-/**
- * A playlist the lyric filters hide: none of its songs would show under them, and at least one available song is
- * hidden by its lyrics (not by a missing download or by leaving the library), so showing lyric-hidden songs brings it
- * back.
- */
-export function isPlaylistHidden(source: Song[], filters: LibraryFilters) {
-  const counted = countedFilters(filters);
-  return (
-    getVisibleSongs(source, counted).length < source.length &&
-    !getVisibleSongs(source, { ...counted, countHiddenOnly: false }).length
-  );
-}
+/** An album or playlist's song count, which says when the filters leave some out: "12 songs", "9 of 12 songs". */
+export const songCountLabel = (visible: number, total: number) =>
+  `${visible === total ? '' : `${visible} of `}${total} ${total === 1 ? 'song' : 'songs'}`;
 
 /** Albums need visible songs; artists need visible albums. */
 export function getVisibleLibrary(
