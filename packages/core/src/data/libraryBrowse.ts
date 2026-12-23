@@ -275,15 +275,16 @@ export function useLibraryBrowse({
     playlists = libraryStore((state) => state.playlists);
   const recents = appStore((state) => state.recents);
   const filters = useLibraryFilters();
-  const firstLoad = useFirstLoad();
+  // All songs needs no lyrics check.
+  const settling = useFirstLoad() && (!songs.length || filters.language !== null);
   // Every mix, as on Home but uncapped, rebuilt with the library and filters rather than on each search keystroke.
   // Like Home's, they wait out the first load.
   const mixes = useMemo(() => {
-    if (firstLoad && filters.language !== null) return [];
+    if (settling) return [];
     const visible = getVisibleSongs(songs, filters),
       byId = new Map(visible.map((song) => [song.id, song]));
     return buildMixes(visible, Infinity).map((mix) => ({ mix, songs: mix.songIds.map((id) => byId.get(id)!) }));
-  }, [songs, filters, firstLoad]);
+  }, [songs, filters, settling]);
   // Visibility reads each song's lyrics, which only change with `songs`, so this recomputes with the library,
   // filters or search.
   const { source, genres } = useMemo(() => {
@@ -314,7 +315,7 @@ export function useLibraryBrowse({
   return {
     items,
     genres,
-    loading: (firstLoad && !songs.length) || (busy && (!songs.length || unchecked)),
+    loading: settling || (busy && (!songs.length || unchecked)),
     // With no songs at all (or no downloads in Offline mode), the language isn't why the list is empty.
     empty: emptyBrowse({
       query: query.trim(),
@@ -362,9 +363,9 @@ export type HomeShelf<T> = { items: T[]; slots: number; waiting: boolean };
 
 /**
  * Home's shelves: the newest visible songs, the mood and genre mixes, and the most played songs not yet perfect. During
- * the first load each waits until it can show its final tiles at once: a song shelf until it is full of songs no
- * later one can push out, the mixes until every song's lyrics are checked, since each check can change their counts and covers. A shelf whose tags or plays
- * the library doesn't have keeps no place.
+ * the first load each waits until it can show its final tiles at once: a song shelf until it is full of songs no later
+ * one can push out, the mixes until every song's lyrics are checked, since each check can change their counts and
+ * covers. A shelf whose tags or plays the library doesn't have keeps no place.
  */
 export function useHomeShelves({ added, played }: { added: number; played: number }) {
   const songs = libraryStore((state) => state.songs);

@@ -303,8 +303,9 @@ export async function scan(
   if (settingsStore.getState().lastScanAt === null)
     await Promise.race([firstAnalyses, new Promise((resolve) => setTimeout(resolve, 2000))]);
   if (online()) {
-    // With every check failed nothing was scanned, so a first load stays unfinished and Home offers to try again.
-    if (!errors || errors < targets.length) settingsStore.setState({ lastScanAt: Date.now() });
+    // With no song checked yet, every request failed: a first load stays unfinished and Home offers to try again.
+    if (!errors || !libraryStore.getState().songs.every(needsLyricsCheck))
+      settingsStore.setState({ lastScanAt: Date.now() });
     if (errors) libraryStore.setState({ error: `${errors} songs could not be checked. Rescan lyrics to retry.` });
   }
 }
