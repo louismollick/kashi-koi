@@ -29,6 +29,24 @@ if (import.meta.env.DEV) {
     .then((all) => all.forEach((registration) => void registration.unregister()));
 }
 
+// The app opens from its stored copy. When there is a newer deploy, the service worker downloads all of it and only then
+// takes over, so a bad connection leaves the stored version running. Check right away: the browser's own check waits
+// for the page to settle, so quick reloads would never get to it. Once the new version is in, reload into it, unless
+// the page has been used (a song or review may be on); then the next load opens it.
+if (import.meta.env.PROD && navigator.serviceWorker?.controller) {
+  navigator.serviceWorker.addEventListener(
+    'controllerchange',
+    () => {
+      if (navigator.userActivation?.hasBeenActive === false) location.reload();
+    },
+    { once: true },
+  );
+  void navigator.serviceWorker
+    .getRegistration()
+    .then((registration) => registration?.update())
+    .catch(() => {});
+}
+
 let booted: Promise<void> | undefined;
 
 /**
