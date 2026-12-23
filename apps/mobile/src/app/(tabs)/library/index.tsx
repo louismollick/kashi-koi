@@ -160,6 +160,8 @@ export default function LibraryScreen() {
         data={items}
         keyExtractor={(item) => `${item.kind}:${item.id}`}
         getItemType={(item) => item.kind}
+        // On by default: it pins a row that survives a filter change where it was, leaving a blank gap above the list.
+        maintainVisibleContentPosition={{ disabled: true }}
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 16 }}
         ListHeaderComponent={
